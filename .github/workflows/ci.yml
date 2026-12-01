@@ -31,4 +31,4 @@ jobs:
       - name: Build and verify
         env:
           SPRING_PROFILES_ACTIVE: test
-        run: ./mvnw -B clean verify
+        run: mvn -B clean verify
