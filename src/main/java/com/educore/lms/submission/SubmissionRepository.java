@@ -18,4 +18,6 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     List<Submission> findByStatusOrderBySubmittedAtAsc(SubmissionStatus status);
 
     long countByAssignmentCourseTeacherIdAndStatus(Long teacherId, SubmissionStatus status);
+
+    List<Submission> findByStudentIdAndAssignmentCourseId(Long studentId, Long courseId);
 }
