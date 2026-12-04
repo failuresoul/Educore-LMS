@@ -145,5 +145,12 @@ jobs:
         uses: actions/checkout@v4
 
       # 2. Build the production Docker image locally on the runner without pushing it anywhere.
+      #    Retries up to 3 times to ride out transient Maven Central HTTP 429 rate limits on shared GitHub runners.
       - name: Verify Docker image builds
-        run: docker build -t educore-lms:ci .
+        run: |
+          for attempt in 1 2 3; do
+            docker build -t educore-lms:ci . && exit 0
+            echo "Docker build attempt $attempt failed (likely Maven Central 429). Retrying in 20s..."
+            sleep 20
+          done
+          exit 1
