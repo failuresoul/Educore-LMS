@@ -4,6 +4,8 @@ import com.educore.lms.course.Course;
 import com.educore.lms.course.CourseRepository;
 import com.educore.lms.enrollment.EnrollmentRepository;
 import com.educore.lms.enrollment.EnrollmentStatus;
+import com.educore.lms.submission.SubmissionRepository;
+import com.educore.lms.submission.SubmissionStatus;
 import com.educore.lms.user.RoleName;
 import com.educore.lms.user.User;
 import java.util.List;
@@ -16,6 +18,7 @@ public class TeacherDashboardBuilder implements DashboardBuilder {
 
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final SubmissionRepository submissionRepository;
     private final DashboardMapper dashboardMapper;
 
     @Override
@@ -54,11 +57,10 @@ public class TeacherDashboardBuilder implements DashboardBuilder {
         );
     }
 
-    /**
-     * Placeholder hook for teammates implementing assignment submissions and grading.
-     * Replace with a submission repository query once the submission feature is merged.
-     */
     protected long countPendingSubmissionsToGrade(User teacher) {
-        return 0L;
+        return submissionRepository.countByAssignmentCourseTeacherIdAndStatus(
+                teacher.getId(),
+                SubmissionStatus.SUBMITTED
+        );
     }
 }
