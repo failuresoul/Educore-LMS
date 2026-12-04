@@ -26,6 +26,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -83,8 +84,6 @@ class QuizControllerIT {
     void setUp() {
         notificationRepository.deleteAll();
         quizRepository.deleteAll();
-        enrollmentRepository.deleteAll();
-        courseRepository.deleteAll();
 
         Role teacherRole = roleRepository.findByName(RoleName.TEACHER)
                 .orElseGet(() -> roleRepository.save(Role.builder().name(RoleName.TEACHER).build()));
@@ -107,20 +106,29 @@ class QuizControllerIT {
                         .roles(Set.of(studentRole))
                         .build()));
 
-        course = courseRepository.save(Course.builder()
-                .code("QUIZ101")
-                .title("Software Testing")
-                .credit(3.0)
-                .published(true)
-                .teacher(teacher)
-                .build());
+        course = courseRepository.findByCodeIgnoreCase("QUIZ101")
+                .orElseGet(() -> courseRepository.save(Course.builder()
+                        .code("QUIZ101")
+                        .title("Software Testing")
+                        .credit(3.0)
+                        .published(true)
+                        .teacher(teacher)
+                        .build()));
 
-        enrollmentRepository.save(Enrollment.builder()
-                .student(student)
-                .course(course)
-                .enrolledAt(Instant.now())
-                .status(EnrollmentStatus.ACTIVE)
-                .build());
+        if (enrollmentRepository.findByStudentIdAndCourseId(student.getId(), course.getId()).isEmpty()) {
+            enrollmentRepository.save(Enrollment.builder()
+                    .student(student)
+                    .course(course)
+                    .enrolledAt(Instant.now())
+                    .status(EnrollmentStatus.ACTIVE)
+                    .build());
+        }
+    }
+
+    @AfterEach
+    void tearDown() {
+        notificationRepository.deleteAll();
+        quizRepository.deleteAll();
     }
 
     @Test
