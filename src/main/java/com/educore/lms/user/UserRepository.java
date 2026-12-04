@@ -13,6 +13,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
 
+    @Query("SELECT COUNT(DISTINCT u) FROM User u JOIN u.roles r WHERE r.name = :roleName")
+    long countByRoleName(@Param("roleName") RoleName roleName);
+
+    java.util.List<User> findTop5ByOrderByCreatedAtDesc();
+
     @Query("""
             SELECT DISTINCT u FROM User u
             LEFT JOIN u.roles r
