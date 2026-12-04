@@ -60,16 +60,16 @@ jobs:
         run: ./mvnw -B clean verify
 
       # 6. Publish both Surefire (*Test) and Failsafe (*IT) JUnit XML reports as a GitHub Check on the PR.
+      #    Note: dorny/test-reporter expects a comma-separated single-line path pattern (not multiline).
       - name: Publish JUnit test results
         uses: dorny/test-reporter@v1
         if: always()
         with:
           name: JUnit Test Results (*Test & *IT)
-          path: |
-            target/surefire-reports/TEST-*.xml
-            target/failsafe-reports/TEST-*.xml
+          path: target/surefire-reports/TEST-*.xml,target/failsafe-reports/TEST-*.xml
           reporter: java-junit
           fail-on-error: false
+          fail-on-empty: false
 
       # 7. Parse Surefire (*Test) and Failsafe (*IT) XML reports (plus JaCoCo line coverage) and write a
       #    Markdown summary table to $GITHUB_STEP_SUMMARY showing counts against the >=20 / >=10 targets.
