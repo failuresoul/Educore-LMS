@@ -21,4 +21,5 @@ app:
     email: ${ADMIN_EMAIL}
     password: ${ADMIN_PASSWORD}
   storage:
-    type: ${FILE_STORAGE_TYPE}
+    type: ${FILE_STORAGE_TYPE:local}
+    local-dir: ${UPLOAD_DIR:./uploads}
