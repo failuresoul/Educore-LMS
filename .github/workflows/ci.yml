@@ -144,13 +144,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Build the production Docker image locally on the runner without pushing it anywhere.
-      #    Retries up to 3 times to ride out transient Maven Central HTTP 429 rate limits on shared GitHub runners.
+      # 2. Restore the Maven repository cache saved by `build-and-test` (same key: hash of pom.xml).
+      - name: Set up JDK 21 (restores Maven cache)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # 3. Build the production Docker image locally on the runner without pushing it anywhere.
+      #    The cached ~/.m2/repository is passed in as the `maven-repo` build context so Maven inside
+      #    the image resolves almost everything offline instead of hitting Maven Central, which rate
+      #    limits shared GitHub runner IPs (HTTP 429). Retries with increasing backoff remain as a fallback.
       - name: Verify Docker image builds
         run: |
+          mkdir -p "$HOME/.m2/repository"
           for attempt in 1 2 3; do
-            docker build -t educore-lms:ci . && exit 0
-            echo "Docker build attempt $attempt failed (likely Maven Central 429). Retrying in 20s..."
-            sleep 20
+            docker build \
+              --build-context maven-repo="$HOME/.m2/repository" \
+              -t educore-lms:ci . && exit 0
+            [ "$attempt" -eq 3 ] && break
+            delay=$((attempt * 60))
+            echo "Docker build attempt $attempt failed (likely Maven Central 429). Retrying in ${delay}s..."
+            sleep "$delay"
           done
           exit 1
