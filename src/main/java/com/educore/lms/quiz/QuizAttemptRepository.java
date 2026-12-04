@@ -8,4 +8,6 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     int countByQuizIdAndStudentId(Long quizId, Long studentId);
 
     List<QuizAttempt> findByQuizIdOrderByStartedAtDesc(Long quizId);
+
+    List<QuizAttempt> findByStudentIdAndQuizCourseId(Long studentId, Long courseId);
 }
