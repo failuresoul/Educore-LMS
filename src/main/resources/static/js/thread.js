@@ -173,7 +173,7 @@
                 el.scrollIntoView({ behavior: "smooth", block: "center" });
             }
         } catch (_err) {
-            // Toast shown by apiFetch (e.g. 409 when the thread was just locked)
+            // Toast shown by apiFetch (e.g. 400 when the thread was just locked)
             await loadThread();
         } finally {
             submitBtn.disabled = false;
