@@ -8,7 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.educore.lms.common.exception.ConflictException;
+import com.educore.lms.common.exception.BadRequestException;
 import com.educore.lms.common.exception.ForbiddenOperationException;
 import com.educore.lms.course.Course;
 import com.educore.lms.course.CourseRepository;
@@ -113,7 +113,7 @@ class ForumServiceTest {
     }
 
     @Test
-    void addPost_toLockedThread_throwsConflict() {
+    void addPost_toLockedThread_throwsBadRequest() {
         thread.setLocked(true);
         when(threadRepository.findById(500L)).thenReturn(Optional.of(thread));
         when(userRepository.findByEmail("bob@educore.edu")).thenReturn(Optional.of(otherStudent));
@@ -121,7 +121,7 @@ class ForumServiceTest {
                 .thenReturn(true);
 
         assertThatThrownBy(() -> forumService.addPost(500L, new PostRequest("Late reply"), "bob@educore.edu"))
-                .isInstanceOf(ConflictException.class);
+                .isInstanceOf(BadRequestException.class);
 
         verify(postRepository, never()).save(any());
         verifyNoInteractions(notificationService);
