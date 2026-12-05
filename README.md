@@ -576,6 +576,10 @@ docker compose up --build
 | `FILE_STORAGE_TYPE` | Storage adapter (`local` or `cloudinary`) | `local` |
 | `UPLOAD_DIR` | Local upload directory when `FILE_STORAGE_TYPE=local` | `./uploads` |
 | `CLOUDINARY_URL` | Cloudinary URI when `FILE_STORAGE_TYPE=cloudinary` | `cloudinary://<api_key>:<api_secret>@<cloud_name>` |
+| `PROMETHEUS_USER` | Basic Auth username for Prometheus scraper on `/actuator/prometheus` | `prometheus` |
+| `PROMETHEUS_PASSWORD` | Basic Auth password for Prometheus scraper | `<change-me-prometheus-password>` |
+| `GRAFANA_ADMIN_USER` | Grafana admin username (Docker Compose) | `admin` |
+| `GRAFANA_ADMIN_PASSWORD` | Grafana admin password (Docker Compose) | `<change-me-grafana-password>` |
 
 ---
 
@@ -657,3 +661,41 @@ Full click-by-click instructions are documented in [docs/DEPLOYMENT.md](docs/DEP
 - **Monitoring & Health:** Spring Boot Actuator exposes only `/actuator/health` and `/actuator/info` in [application-prod.yml](src/main/resources/application-prod.yml) (`show-details: never`, `server.forward-headers-strategy: framework`).
 
 ![Live Application on Render](docs/images/live-app.png)
+
+---
+
+## 13. Monitoring (Prometheus & Grafana)
+
+EduCore LMS exposes Micrometer metrics in Prometheus format via `micrometer-registry-prometheus` and ships with a pre-provisioned Prometheus + Grafana stack in [docker-compose.yml](docker-compose.yml).
+
+### Actuator Endpoint Security
+| Endpoint | Access |
+|---|---|
+| `/actuator/health`, `/actuator/info` | Public (`permitAll`) |
+| `/actuator/metrics/**`, `/actuator/prometheus` | `ADMIN` JWT **or** Prometheus Basic Auth (`PROMETHEUS_USER` / `PROMETHEUS_PASSWORD`) |
+
+### Custom Application Metrics (`MeterRegistry`)
+| Metric Name | Type | Description |
+|---|---|---|
+| `educore.logins.success` | Counter | Total successful user logins |
+| `educore.logins.failed` | Counter | Total failed login attempts (bad credentials or disabled account) |
+| `educore.quiz.attempts` | Counter | Total quiz attempts started |
+| `educore.submissions.created` | Counter | Total new assignment submissions created |
+| `educore.enrollments.active` | Gauge | Current number of `ACTIVE` student enrollments |
+
+### How to Open Each Monitoring Tool (Docker Compose)
+Start the full stack (`cp .env.example .env && docker compose up --build`):
+1. **Prometheus (`http://localhost:9090`):**
+   - Open `http://localhost:9090/targets` to confirm the `educore-lms` (`app:8080/actuator/prometheus`) target is **UP** (scraped every 15s).
+   - Query any metric in **Graph**, e.g., `educore_logins_success_total` or `educore_enrollments_active`.
+2. **Grafana (`http://localhost:3000`):**
+   - Sign in with `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` from `.env`.
+   - Open **Dashboards → EduCore LMS → EduCore LMS — Application & Business Metrics** (auto-provisioned from [monitoring/grafana/dashboards/educore.json](monitoring/grafana/dashboards/educore.json)).
+   - Includes panels for **HTTP requests/sec by URI**, **HTTP p95 latency**, **4xx/5xx error rate**, **JVM heap memory**, **DB connection pool (HikariCP)**, **Logins: success vs failed**, and **Quiz attempts, submissions & active enrollments**.
+3. **Raw Prometheus Scrape Endpoint (`http://localhost:8080/actuator/prometheus`):**
+   ```bash
+   curl -u "$PROMETHEUS_USER:$PROMETHEUS_PASSWORD" http://localhost:8080/actuator/prometheus | grep educore_
+   ```
+
+![Prometheus Targets](docs/images/prometheus-targets.png)
+![Grafana Dashboard](docs/images/grafana-dashboard.png)

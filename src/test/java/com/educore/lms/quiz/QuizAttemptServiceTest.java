@@ -10,6 +10,7 @@ import com.educore.lms.user.Role;
 import com.educore.lms.user.RoleName;
 import com.educore.lms.user.User;
 import com.educore.lms.user.UserRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -67,7 +68,8 @@ class QuizAttemptServiceTest {
                 graderFactory,
                 notificationService,
                 new QuizMapper(),
-                new QuizAttemptMapper()
+                new QuizAttemptMapper(),
+                new SimpleMeterRegistry()
         );
 
         student = User.builder()

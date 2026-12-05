@@ -13,6 +13,7 @@ import com.educore.lms.notification.NotificationService;
 import com.educore.lms.user.RoleName;
 import com.educore.lms.user.User;
 import com.educore.lms.user.UserRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,6 +40,7 @@ public class QuizAttemptService {
     private final NotificationService notificationService;
     private final QuizMapper quizMapper;
     private final QuizAttemptMapper quizAttemptMapper;
+    private final MeterRegistry meterRegistry;
 
     @Transactional
     public StartAttemptResponse startAttempt(Long quizId, String studentEmail) {
@@ -74,6 +76,7 @@ public class QuizAttemptService {
                 .build();
 
         QuizAttempt saved = quizAttemptRepository.save(attempt);
+        meterRegistry.counter("educore.quiz.attempts").increment();
         Instant deadline = computeDeadline(quiz, saved.getStartedAt());
         return new StartAttemptResponse(saved.getId(), saved.getStartedAt(), deadline, quizMapper.toStudentView(quiz));
     }

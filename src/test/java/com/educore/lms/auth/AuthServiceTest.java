@@ -16,6 +16,7 @@ import com.educore.lms.user.RoleName;
 import com.educore.lms.user.RoleRepository;
 import com.educore.lms.user.User;
 import com.educore.lms.user.UserRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
@@ -58,7 +59,8 @@ class AuthServiceTest {
                 passwordEncoder,
                 jwtService,
                 tokenDenylistService,
-                authMapper
+                authMapper,
+                new SimpleMeterRegistry()
         );
     }
 
