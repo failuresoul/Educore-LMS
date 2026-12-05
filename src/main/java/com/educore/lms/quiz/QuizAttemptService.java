@@ -170,6 +170,9 @@ public class QuizAttemptService {
     public List<AttemptResultResponse> getMyAttempts(Long quizId, String studentEmail) {
         User student = findUserByEmail(studentEmail);
         Quiz quiz = findQuizById(quizId);
+        if (!enrollmentService.isEnrolled(student.getId(), quiz.getCourse().getId())) {
+            throw new ForbiddenOperationException("You must be enrolled in this course to view your quiz attempts");
+        }
         boolean revealCorrectAnswers = isQuizClosed(quiz, Instant.now());
 
         return quizAttemptRepository.findByQuizIdAndStudentIdOrderByStartedAtDesc(quizId, student.getId()).stream()

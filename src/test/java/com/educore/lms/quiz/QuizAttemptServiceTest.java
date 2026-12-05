@@ -2,6 +2,7 @@ package com.educore.lms.quiz;
 
 import com.educore.lms.common.exception.BadRequestException;
 import com.educore.lms.common.exception.ConflictException;
+import com.educore.lms.common.exception.ForbiddenOperationException;
 import com.educore.lms.course.Course;
 import com.educore.lms.enrollment.EnrollmentService;
 import com.educore.lms.notification.NotificationService;
@@ -168,6 +169,7 @@ class QuizAttemptServiceTest {
 
         when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
         when(quizRepository.findById(20L)).thenReturn(Optional.of(quiz));
+        when(enrollmentService.isEnrolled(5L, 10L)).thenReturn(true);
         when(quizAttemptRepository.findByQuizIdAndStudentIdOrderByStartedAtDesc(20L, 5L))
                 .thenReturn(List.of(attempt));
 
@@ -176,6 +178,16 @@ class QuizAttemptServiceTest {
         assertThat(attempts).hasSize(1);
         assertThat(attempts.getFirst().attemptId()).isEqualTo(60L);
         assertThat(attempts.getFirst().answersRevealed()).isFalse();
+    }
+
+    @Test
+    void getMyAttempts_notEnrolled_throwsForbiddenOperationException() {
+        when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
+        when(quizRepository.findById(20L)).thenReturn(Optional.of(quiz));
+        when(enrollmentService.isEnrolled(5L, 10L)).thenReturn(false);
+
+        assertThatThrownBy(() -> quizAttemptService.getMyAttempts(20L, student.getEmail()))
+                .isInstanceOf(ForbiddenOperationException.class);
     }
 
     @Test
