@@ -32,34 +32,44 @@ jobs:
       name: production-railway
       url: ${{ vars.RAILWAY_APP_URL }}
     steps:
+      - name: Check Railway token configuration
+        id: railway_cfg
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          if [ -n "$RAILWAY_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::RAILWAY_TOKEN secret is not set; skipping secondary Railway deployment."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout repository
+        if: steps.railway_cfg.outputs.configured == 'true'
         uses: actions/checkout@v4
 
       - name: Set up Node.js for Railway CLI
-        if: ${{ secrets.RAILWAY_TOKEN != '' }}
+        if: steps.railway_cfg.outputs.configured == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
       - name: Install Railway CLI
-        if: ${{ secrets.RAILWAY_TOKEN != '' }}
+        if: steps.railway_cfg.outputs.configured == 'true'
         run: npm install -g @railway/cli
 
       - name: Deploy to Railway
+        if: steps.railway_cfg.outputs.configured == 'true'
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           RAILWAY_SERVICE_NAME: ${{ vars.RAILWAY_SERVICE_NAME }}
         run: |
-          if [ -z "$RAILWAY_TOKEN" ]; then
-            echo "::notice::RAILWAY_TOKEN secret is not set; skipping secondary Railway deployment."
-            exit 0
-          fi
           SERVICE="${RAILWAY_SERVICE_NAME:-educore-lms}"
           railway up --detach --service "$SERVICE"
           echo "Railway deployment triggered for service '${SERVICE}'."
 
       - name: Wait for Railway health check
-        if: ${{ secrets.RAILWAY_TOKEN != '' && vars.RAILWAY_APP_URL != '' }}
+        if: steps.railway_cfg.outputs.configured == 'true' && vars.RAILWAY_APP_URL != ''
         env:
           RAILWAY_APP_URL: ${{ vars.RAILWAY_APP_URL }}
         run: |
