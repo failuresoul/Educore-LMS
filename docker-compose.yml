@@ -35,6 +35,46 @@ services:
       - uploads:/app/uploads
     restart: unless-stopped
 
+  prometheus:
+    image: prom/prometheus:latest
+    depends_on:
+      - app
+    environment:
+      PROMETHEUS_USER: ${PROMETHEUS_USER}
+      PROMETHEUS_PASSWORD: ${PROMETHEUS_PASSWORD}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        printf '%s' "$$PROMETHEUS_USER" > /tmp/prom_user
+        printf '%s' "$$PROMETHEUS_PASSWORD" > /tmp/prom_pass
+        exec /bin/prometheus \
+          --config.file=/etc/prometheus/prometheus.yml \
+          --storage.tsdb.path=/prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    restart: unless-stopped
+
 volumes:
   pgdata:
   uploads:
+  prometheus_data:
+  grafana_data:

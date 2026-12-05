@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: 'EduCore LMS Dashboards'
+    orgId: 1
+    folder: 'EduCore LMS'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
