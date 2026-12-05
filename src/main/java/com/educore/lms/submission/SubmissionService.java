@@ -17,6 +17,7 @@ import com.educore.lms.storage.StoredFile;
 import com.educore.lms.user.RoleName;
 import com.educore.lms.user.User;
 import com.educore.lms.user.UserRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -42,6 +43,7 @@ public class SubmissionService {
     private final StorageService storageService;
     private final NotificationService notificationService;
     private final SubmissionMapper submissionMapper;
+    private final MeterRegistry meterRegistry;
 
     @Transactional
     public SubmissionResponse submit(Long assignmentId, MultipartFile file, String studentEmail) {
@@ -104,6 +106,7 @@ public class SubmissionService {
                 .build();
 
         Submission saved = submissionRepository.save(submission);
+        meterRegistry.counter("educore.submissions.created").increment();
         return submissionMapper.toResponse(saved);
     }
 

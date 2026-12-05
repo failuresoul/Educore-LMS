@@ -7,6 +7,11 @@
         event.preventDefault();
         const form = event.target;
         const submitBtn = form.querySelector('button[type="submit"]');
+        if (!form.checkValidity()) {
+            form.classList.add("was-validated");
+            form.reportValidity();
+            return;
+        }
         const email = document.getElementById("loginEmail").value.trim();
         const password = document.getElementById("loginPassword").value;
 
@@ -31,6 +36,11 @@
         event.preventDefault();
         const form = event.target;
         const submitBtn = form.querySelector('button[type="submit"]');
+        if (!form.checkValidity()) {
+            form.classList.add("was-validated");
+            form.reportValidity();
+            return;
+        }
         const fullName = document.getElementById("registerFullName").value.trim();
         const email = document.getElementById("registerEmail").value.trim();
         const password = document.getElementById("registerPassword").value;

@@ -23,6 +23,7 @@ import com.educore.lms.user.Role;
 import com.educore.lms.user.RoleName;
 import com.educore.lms.user.User;
 import com.educore.lms.user.UserRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -75,7 +76,8 @@ class SubmissionServiceTest {
                 userRepository,
                 storageService,
                 notificationService,
-                submissionMapper
+                submissionMapper,
+                new SimpleMeterRegistry()
         );
 
         Role teacherRole = Role.builder().name(RoleName.TEACHER).build();

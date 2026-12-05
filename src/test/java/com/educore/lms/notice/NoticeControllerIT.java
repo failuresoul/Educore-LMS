@@ -24,12 +24,14 @@ import com.educore.lms.user.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -261,5 +263,41 @@ class NoticeControllerIT {
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].title").value("Pinned Global Notice"))
                 .andExpect(jsonPath("$[1].title").value("Regular Course Notice"));
+    }
+
+    @Test
+    void createCourseNotice_asTeacherWithJwt_returns201AndNotifiesEnrolledStudent() throws Exception {
+        String teacherAuth = "Bearer " + loginAndGetToken(teacher.getEmail());
+        String studentAuth = "Bearer " + loginAndGetToken(student.getEmail());
+        NoticeRequest request = new NoticeRequest(
+                "Lab moved to Room 204",
+                "This week's lab takes place in Room 204.",
+                NoticePriority.NORMAL,
+                false,
+                null
+        );
+
+        mockMvc.perform(post("/api/courses/{courseId}/notices", course.getId())
+                        .header(HttpHeaders.AUTHORIZATION, teacherAuth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"))
+                .andExpect(jsonPath("$.courseId").value(course.getId()))
+                .andExpect(jsonPath("$.title").value("Lab moved to Room 204"));
+
+        mockMvc.perform(get("/api/notifications/me/unread-count")
+                        .header(HttpHeaders.AUTHORIZATION, studentAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(1));
+    }
+
+    private String loginAndGetToken(String email) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("email", email, "password", "Password123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
     }
 }

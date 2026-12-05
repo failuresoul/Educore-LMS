@@ -2,6 +2,7 @@ package com.educore.lms.quiz;
 
 import com.educore.lms.common.exception.BadRequestException;
 import com.educore.lms.common.exception.ConflictException;
+import com.educore.lms.common.exception.ForbiddenOperationException;
 import com.educore.lms.course.Course;
 import com.educore.lms.enrollment.EnrollmentService;
 import com.educore.lms.notification.NotificationService;
@@ -9,6 +10,7 @@ import com.educore.lms.user.Role;
 import com.educore.lms.user.RoleName;
 import com.educore.lms.user.User;
 import com.educore.lms.user.UserRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -66,7 +68,8 @@ class QuizAttemptServiceTest {
                 graderFactory,
                 notificationService,
                 new QuizMapper(),
-                new QuizAttemptMapper()
+                new QuizAttemptMapper(),
+                new SimpleMeterRegistry()
         );
 
         student = User.builder()
@@ -152,6 +155,41 @@ class QuizAttemptServiceTest {
         assertThat(result.letterGrade()).isEqualTo("A+");
         assertThat(result.status()).isEqualTo(AttemptStatus.SUBMITTED);
         verify(notificationService).notifyUsers(eq(List.of(student)), any(), any());
+    }
+
+    @Test
+    void getMyAttempts_openQuiz_returnsOwnAttemptsWithoutRevealingAnswers() {
+        QuizAttempt attempt = QuizAttempt.builder()
+                .quiz(quiz)
+                .student(student)
+                .attemptNumber(1)
+                .startedAt(Instant.now().minusSeconds(600))
+                .status(AttemptStatus.SUBMITTED)
+                .score(10.0)
+                .build();
+        attempt.setId(60L);
+
+        when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
+        when(quizRepository.findById(20L)).thenReturn(Optional.of(quiz));
+        when(enrollmentService.isEnrolled(5L, 10L)).thenReturn(true);
+        when(quizAttemptRepository.findByQuizIdAndStudentIdOrderByStartedAtDesc(20L, 5L))
+                .thenReturn(List.of(attempt));
+
+        List<AttemptResultResponse> attempts = quizAttemptService.getMyAttempts(20L, student.getEmail());
+
+        assertThat(attempts).hasSize(1);
+        assertThat(attempts.getFirst().attemptId()).isEqualTo(60L);
+        assertThat(attempts.getFirst().answersRevealed()).isFalse();
+    }
+
+    @Test
+    void getMyAttempts_notEnrolled_throwsForbiddenOperationException() {
+        when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
+        when(quizRepository.findById(20L)).thenReturn(Optional.of(quiz));
+        when(enrollmentService.isEnrolled(5L, 10L)).thenReturn(false);
+
+        assertThatThrownBy(() -> quizAttemptService.getMyAttempts(20L, student.getEmail()))
+                .isInstanceOf(ForbiddenOperationException.class);
     }
 
     @Test

@@ -13,6 +13,7 @@ import com.educore.lms.notification.NotificationService;
 import com.educore.lms.user.RoleName;
 import com.educore.lms.user.User;
 import com.educore.lms.user.UserRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,6 +40,7 @@ public class QuizAttemptService {
     private final NotificationService notificationService;
     private final QuizMapper quizMapper;
     private final QuizAttemptMapper quizAttemptMapper;
+    private final MeterRegistry meterRegistry;
 
     @Transactional
     public StartAttemptResponse startAttempt(Long quizId, String studentEmail) {
@@ -74,6 +76,7 @@ public class QuizAttemptService {
                 .build();
 
         QuizAttempt saved = quizAttemptRepository.save(attempt);
+        meterRegistry.counter("educore.quiz.attempts").increment();
         Instant deadline = computeDeadline(quiz, saved.getStartedAt());
         return new StartAttemptResponse(saved.getId(), saved.getStartedAt(), deadline, quizMapper.toStudentView(quiz));
     }
@@ -160,6 +163,24 @@ public class QuizAttemptService {
 
         boolean revealCorrectAnswers = isTeacherOrAdmin || isQuizClosed(quiz, Instant.now());
         return quizAttemptMapper.toResultResponse(attempt, revealCorrectAnswers);
+    }
+
+    /**
+     * Returns the current student's own attempts at a quiz, newest first, so clients can show
+     * attempts used/left and past results. Correct answers are revealed only once the quiz has closed.
+     */
+    @Transactional(readOnly = true)
+    public List<AttemptResultResponse> getMyAttempts(Long quizId, String studentEmail) {
+        User student = findUserByEmail(studentEmail);
+        Quiz quiz = findQuizById(quizId);
+        if (!enrollmentService.isEnrolled(student.getId(), quiz.getCourse().getId())) {
+            throw new ForbiddenOperationException("You must be enrolled in this course to view your quiz attempts");
+        }
+        boolean revealCorrectAnswers = isQuizClosed(quiz, Instant.now());
+
+        return quizAttemptRepository.findByQuizIdAndStudentIdOrderByStartedAtDesc(quizId, student.getId()).stream()
+                .map(attempt -> quizAttemptMapper.toResultResponse(attempt, revealCorrectAnswers))
+                .toList();
     }
 
     @Transactional(readOnly = true)

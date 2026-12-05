@@ -1,7 +1,6 @@
 package com.educore.lms.forum;
 
 import com.educore.lms.common.exception.BadRequestException;
-import com.educore.lms.common.exception.ConflictException;
 import com.educore.lms.common.exception.ForbiddenOperationException;
 import com.educore.lms.common.exception.ResourceNotFoundException;
 import com.educore.lms.course.Course;
@@ -116,7 +115,7 @@ public class ForumService {
         User author = findUserByEmail(currentUserEmail);
         verifyForumAccess(thread.getCourse(), author);
         if (thread.isLocked()) {
-            throw new ConflictException("This thread is locked and does not accept new replies");
+            throw new BadRequestException("This thread is locked and does not accept new replies");
         }
         validatePostRequest(request);
 

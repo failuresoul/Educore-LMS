@@ -121,7 +121,7 @@
 
     function renderMyCourses(courses) {
         if (!courses.length) {
-            myCoursesGrid.innerHTML = `<div class="col-12"><div class="panel-card p-3 text-muted">No courses yet.</div></div>`;
+            myCoursesGrid.innerHTML = `<div class="col-12"><div class="panel-card empty-state py-4"><i class="bi bi-journal-plus"></i>No courses yet.</div></div>`;
             return;
         }
         myCoursesGrid.innerHTML = courses.map((course) => {
@@ -144,24 +144,26 @@
             `;
 
             return `
-                <div class="col-md-6 col-lg-4">
-                    <div class="panel-card p-3 h-100 d-flex flex-column justify-content-between">
+                <div class="col-md-6 col-lg-4 reveal">
+                    <div class="course-card p-3 pt-4 h-100 d-flex flex-column justify-content-between" style="--course-hue:${EduCoreApi.hueOf(course.code)}">
                         <div>
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="badge text-bg-light">${EduCoreApi.escapeHtml(course.code)}</span>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="course-code"><i class="bi bi-journal-bookmark"></i>${EduCoreApi.escapeHtml(course.code)}</span>
                                 ${statusBadge}
                             </div>
                             <h6 class="fw-bold mb-1">
-                                <a href="/course-detail.html?id=${course.id}" class="text-decoration-none">${EduCoreApi.escapeHtml(course.title)}</a>
+                                <a href="/course-detail.html?id=${course.id}" class="course-title-link">${EduCoreApi.escapeHtml(course.title)}</a>
                             </h6>
-                            <p class="small text-muted mb-2">${EduCoreApi.escapeHtml(course.description || "No description")}</p>
-                            <div class="small text-muted">
-                                Credits: ${course.credit} &bull; Modules: ${course.moduleCount} &bull; Enrolled: ${course.enrolledCount}
+                            <p class="small text-muted mb-3 line-clamp-2">${EduCoreApi.escapeHtml(course.description || "No description")}</p>
+                            <div class="d-flex flex-wrap gap-3 small text-muted">
+                                <span><i class="bi bi-award me-1"></i>${course.credit} credits</span>
+                                <span><i class="bi bi-collection me-1"></i>${course.moduleCount} modules</span>
+                                <span><i class="bi bi-people me-1"></i>${course.enrolledCount} enrolled</span>
                             </div>
                         </div>
-                        <div class="mt-3">
+                        <div class="mt-3 pt-3 border-top">
                             <div class="d-flex gap-2">
-                                <a href="/course-detail.html?id=${course.id}" class="btn btn-primary btn-sm">Open</a>
+                                <a href="/course-detail.html?id=${course.id}" class="btn btn-primary btn-sm">Open <i class="bi bi-arrow-right ms-1"></i></a>
                                 <a href="/assignments.html?courseId=${course.id}" class="btn btn-outline-primary btn-sm">Assignments</a>
                             </div>
                             ${teacherActions}
@@ -186,7 +188,7 @@
             nextBtn.disabled = currentPage + 1 >= totalPages;
 
             if (!courses.length) {
-                catalogGrid.innerHTML = `<div class="col-12 text-center text-muted py-4">No published courses found.</div>`;
+                catalogGrid.innerHTML = `<div class="col-12"><div class="empty-state"><i class="bi bi-search"></i>No published courses found.</div></div>`;
                 return;
             }
 
@@ -199,20 +201,23 @@
                     : "";
 
                 return `
-                    <div class="col-md-6 col-lg-4">
-                        <div class="border rounded p-3 h-100 d-flex flex-column justify-content-between">
+                    <div class="col-md-6 col-lg-4 reveal">
+                        <div class="course-card p-3 pt-4 h-100 d-flex flex-column justify-content-between" style="--course-hue:${EduCoreApi.hueOf(course.code)}">
                             <div>
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="badge text-bg-light">${EduCoreApi.escapeHtml(course.code)}</span>
-                                    <span class="small text-muted">${course.credit} cr</span>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="course-code"><i class="bi bi-journal-bookmark"></i>${EduCoreApi.escapeHtml(course.code)}</span>
+                                    ${isEnrolled ? `<span class="badge bg-success-subtle text-success"><i class="bi bi-check2 me-1"></i>Enrolled</span>` : `<span class="small text-muted">${course.credit} credits</span>`}
                                 </div>
                                 <h6 class="fw-bold mb-1">
-                                    <a href="/course-detail.html?id=${course.id}" class="text-decoration-none">${EduCoreApi.escapeHtml(course.title)}</a>
+                                    <a href="/course-detail.html?id=${course.id}" class="course-title-link">${EduCoreApi.escapeHtml(course.title)}</a>
                                 </h6>
-                                <p class="small text-muted mb-2">${EduCoreApi.escapeHtml(course.description || "No description")}</p>
-                                <div class="small text-muted">Instructor: ${EduCoreApi.escapeHtml(course.teacherName || "TBA")}</div>
+                                <p class="small text-muted mb-3 line-clamp-2">${EduCoreApi.escapeHtml(course.description || "No description")}</p>
+                                <div class="d-flex align-items-center gap-2 small text-muted">
+                                    ${EduCoreApi.avatarHtml(course.teacherName || "TBA", "avatar-sm")}
+                                    <span>${EduCoreApi.escapeHtml(course.teacherName || "Instructor TBA")}</span>
+                                </div>
                             </div>
-                            <div class="d-flex gap-2 mt-3">
+                            <div class="d-flex gap-2 mt-3 pt-3 border-top">
                                 <a href="/course-detail.html?id=${course.id}" class="btn btn-outline-primary btn-sm">Details</a>
                                 ${studentBtn}
                             </div>
@@ -221,7 +226,7 @@
                 `;
             }).join("");
         } catch (_err) {
-            catalogGrid.innerHTML = `<div class="col-12 text-center text-danger py-4">Failed to load courses.</div>`;
+            catalogGrid.innerHTML = `<div class="col-12"><div class="empty-state"><i class="bi bi-exclamation-triangle"></i>Failed to load courses.</div></div>`;
         }
     }
 

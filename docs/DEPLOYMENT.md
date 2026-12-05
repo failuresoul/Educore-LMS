@@ -102,3 +102,49 @@ If you prefer not to use a Blueprint:
 2. **Landing Page & Login:** Open `https://<your-service>.onrender.com/` and sign in with your configured `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 3. **Swagger UI:** Open `https://<your-service>.onrender.com/swagger-ui/index.html`.
 4. **File Upload Persistence Check:** Upload a course material as a teacher and confirm its returned URL points to `https://res.cloudinary.com/...`.
+
+---
+
+## Secondary Deployment: Railway (`railway.json`)
+
+EduCore LMS can also be deployed using the **exact same `Dockerfile`**, `application-prod.yml`, `DataSourceConfig` (which parses Railway's `DATABASE_URL` into JDBC automatically), and `CloudinaryStorageAdapter` on [Railway](https://railway.app).
+
+- **Secondary Live URL:** `https://educore-lms-production-b55cc05b.up.railway.app`
+
+### Step 1: Create Project & PostgreSQL on Railway
+1. Log in to [Railway](https://railway.app) with your GitHub account.
+2. Click **New Project** → **Deploy from GitHub repo** → select **`Educore-LMS`** (branch **`main`**).
+3. Railway automatically reads [railway.json](../railway.json) (`builder: DOCKERFILE`, `healthcheckPath: /actuator/health`).
+4. Inside the same Railway project, click **+ New** → **Database** → **Add PostgreSQL**.
+
+### Step 2: Configure Environment Variables on the `educore-lms` Service
+Open the **`educore-lms`** service → **Variables** tab and add:
+
+| Variable | Value |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod` |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` *(Railway reference variable)* |
+| `JPA_DDL_AUTO` | `update` |
+| `JWT_SECRET` | `<strong 32+ byte Base64 secret>` |
+| `JWT_EXPIRATION_MS` | `86400000` |
+| `ADMIN_EMAIL` | `<your admin email>` |
+| `ADMIN_PASSWORD` | `<strong admin password>` |
+| `FILE_STORAGE_TYPE` | `cloudinary` |
+| `CLOUDINARY_URL` | `cloudinary://<api_key>:<api_secret>@<cloud_name>` |
+
+*(Railway injects `PORT` automatically and `application-prod.yml` binds `server.port: ${PORT:8080}`.)*
+
+### Step 3: Expose Public Domain & Wire GitHub Actions (Optional)
+1. In the `educore-lms` service → **Settings → Networking → Generate Domain** to get your `https://<your-railway-service>.up.railway.app` URL.
+2. In Railway **Project Settings → Tokens**, create a **Project Token**.
+3. In GitHub → **Settings → Secrets and variables → Actions**:
+   - **Secret:** `RAILWAY_TOKEN` = your Railway Project Token
+   - **Variable:** `RAILWAY_APP_URL` = `https://<your-railway-service>.up.railway.app`
+   - **Variable (optional):** `RAILWAY_SERVICE_NAME` = `educore-lms`
+4. Every push to `main` now triggers [.github/workflows/deploy-secondary.yml](../.github/workflows/deploy-secondary.yml) after tests pass.
+
+### Step 4: Verify
+```bash
+curl https://<your-railway-service>.up.railway.app/actuator/health
+```
+Expected response: `{"status":"UP"}`

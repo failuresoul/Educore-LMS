@@ -11,6 +11,7 @@ import com.educore.lms.user.RoleName;
 import com.educore.lms.user.RoleRepository;
 import com.educore.lms.user.User;
 import com.educore.lms.user.UserRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final TokenDenylistService tokenDenylistService;
     private final AuthMapper authMapper;
+    private final MeterRegistry meterRegistry;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -62,17 +64,23 @@ public class AuthService {
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase();
-        User user = userRepository.findByEmail(normalizedEmail)
-                .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
+        User user = userRepository.findByEmail(normalizedEmail).orElse(null);
+        if (user == null) {
+            meterRegistry.counter("educore.logins.failed").increment();
+            throw new BadCredentialsException("Invalid email or password");
+        }
 
         if (!user.isEnabled()) {
+            meterRegistry.counter("educore.logins.failed").increment();
             throw new ForbiddenOperationException("User account is disabled");
         }
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
+            meterRegistry.counter("educore.logins.failed").increment();
             throw new BadCredentialsException("Invalid email or password");
         }
 
+        meterRegistry.counter("educore.logins.success").increment();
         String token = jwtService.generateToken(user);
         return authMapper.toAuthResponse(token, jwtService.getExpirationMs(), user);
     }

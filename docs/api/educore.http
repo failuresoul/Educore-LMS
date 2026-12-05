@@ -1,0 +1,266 @@
+@baseUrl = http://localhost:8080
+@token = {{login.response.body.token}}
+@courseId = 1
+@moduleId = 1
+@materialId = 1
+@assignmentId = 1
+@submissionId = 1
+@quizId = 1
+@attemptId = 1
+
+### 1. Auth: Login (stores JWT token in @token)
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "teacher1@demo.educore.local",
+  "password": "{{$dotenv DEMO_PASSWORD}}"
+}
+
+### 2. Courses: List published courses
+GET {{baseUrl}}/api/courses?search=CSE&page=0&size=10
+Authorization: Bearer {{token}}
+
+### 3. Courses: My courses (teaching or enrolled)
+GET {{baseUrl}}/api/courses/my
+Authorization: Bearer {{token}}
+
+### 4. Courses: Get course by ID
+GET {{baseUrl}}/api/courses/{{courseId}}
+Authorization: Bearer {{token}}
+
+### 5. Courses: Create course (TEACHER / ADMIN)
+POST {{baseUrl}}/api/courses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "CSE 3299",
+  "title": "Design Patterns Seminar",
+  "description": "Deep dive into Gang of Four patterns in Spring Boot",
+  "credit": 3.0,
+  "published": false
+}
+
+### 6. Courses: Update course (Owner TEACHER / ADMIN)
+PUT {{baseUrl}}/api/courses/{{courseId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "CSE 3220",
+  "title": "Software Engineering Lab (Updated)",
+  "description": "Updated course overview",
+  "credit": 3.0,
+  "published": true
+}
+
+### 7. Courses: Publish / Unpublish course
+PATCH {{baseUrl}}/api/courses/{{courseId}}/publish?published=true
+Authorization: Bearer {{token}}
+
+### 8. Courses: Delete course
+DELETE {{baseUrl}}/api/courses/{{courseId}}
+Authorization: Bearer {{token}}
+
+### 9. Modules: List modules for course
+GET {{baseUrl}}/api/courses/{{courseId}}/modules
+Authorization: Bearer {{token}}
+
+### 10. Modules: Create module
+POST {{baseUrl}}/api/courses/{{courseId}}/modules
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Week 3: Structural Patterns",
+  "description": "Adapter, Proxy, and Flyweight"
+}
+
+### 11. Modules: Update module
+PUT {{baseUrl}}/api/courses/{{courseId}}/modules/{{moduleId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Week 3: Structural Patterns (Revised)",
+  "description": "Updated module description"
+}
+
+### 12. Modules: Reorder modules
+PATCH {{baseUrl}}/api/courses/{{courseId}}/modules/reorder
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "moduleIds": [2, 1]
+}
+
+### 13. Modules: Delete module
+DELETE {{baseUrl}}/api/courses/{{courseId}}/modules/{{moduleId}}
+Authorization: Bearer {{token}}
+
+### 14. Enrollments: Enroll in course (STUDENT)
+POST {{baseUrl}}/api/courses/{{courseId}}/enroll
+Authorization: Bearer {{token}}
+
+### 15. Enrollments: Drop course (STUDENT)
+DELETE {{baseUrl}}/api/courses/{{courseId}}/enroll
+Authorization: Bearer {{token}}
+
+### 16. Enrollments: List enrolled students (Owner TEACHER / ADMIN)
+GET {{baseUrl}}/api/courses/{{courseId}}/students
+Authorization: Bearer {{token}}
+
+### 17. Materials: List materials in module
+GET {{baseUrl}}/api/modules/{{moduleId}}/materials
+Authorization: Bearer {{token}}
+
+### 18. Materials: Upload file material (Owner TEACHER / ADMIN)
+POST {{baseUrl}}/api/modules/{{moduleId}}/materials
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=EduCoreBoundary
+
+--EduCoreBoundary
+Content-Disposition: form-data; name="title"
+
+Lecture 1 Slides
+--EduCoreBoundary
+Content-Disposition: form-data; name="description"
+
+Introduction to Adapter pattern
+--EduCoreBoundary
+Content-Disposition: form-data; name="file"; filename="lecture1.pdf"
+Content-Type: application/pdf
+
+< ./sample.pdf
+--EduCoreBoundary--
+
+### 19. Materials: Get material metadata
+GET {{baseUrl}}/api/materials/{{materialId}}
+Authorization: Bearer {{token}}
+
+### 20. Materials: Download material file
+GET {{baseUrl}}/api/materials/{{materialId}}/download
+Authorization: Bearer {{token}}
+
+### 21. Materials: Delete material
+DELETE {{baseUrl}}/api/materials/{{materialId}}
+Authorization: Bearer {{token}}
+
+### 22. Assignments: List assignments for course
+GET {{baseUrl}}/api/courses/{{courseId}}/assignments
+Authorization: Bearer {{token}}
+
+### 23. Assignments: Get upcoming assignments (STUDENT, next 14 days)
+GET {{baseUrl}}/api/assignments/upcoming
+Authorization: Bearer {{token}}
+
+### 24. Assignments: Get assignment by ID
+GET {{baseUrl}}/api/assignments/{{assignmentId}}
+Authorization: Bearer {{token}}
+
+### 25. Assignments: Create assignment (Owner TEACHER / ADMIN)
+POST {{baseUrl}}/api/courses/{{courseId}}/assignments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Lab 2: Proxy & Flyweight",
+  "instructions": "Implement protection proxy and flyweight factory",
+  "dueAt": "2026-12-20T23:59:00Z",
+  "maxMarks": 100.0,
+  "allowLateSubmission": true,
+  "latePenaltyPercent": 10.0
+}
+
+### 26. Assignments: Update assignment
+PUT {{baseUrl}}/api/assignments/{{assignmentId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Lab 2: Proxy & Flyweight (Extended)",
+  "instructions": "Include unit tests",
+  "dueAt": "2026-12-22T23:59:00Z",
+  "maxMarks": 100.0,
+  "allowLateSubmission": true,
+  "latePenaltyPercent": 15.0
+}
+
+### 27. Assignments: Publish assignment (notifies enrolled students)
+PATCH {{baseUrl}}/api/assignments/{{assignmentId}}/publish
+Authorization: Bearer {{token}}
+
+### 28. Assignments: Delete assignment
+DELETE {{baseUrl}}/api/assignments/{{assignmentId}}
+Authorization: Bearer {{token}}
+
+### 29. Submissions: Submit assignment file (STUDENT)
+POST {{baseUrl}}/api/assignments/{{assignmentId}}/submissions
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=EduCoreSubBoundary
+
+--EduCoreSubBoundary
+Content-Disposition: form-data; name="file"; filename="solution.pdf"
+Content-Type: application/pdf
+
+< ./solution.pdf
+--EduCoreSubBoundary--
+
+### 30. Submissions: List submissions for assignment
+GET {{baseUrl}}/api/assignments/{{assignmentId}}/submissions
+Authorization: Bearer {{token}}
+
+### 31. Submissions: Download submission file
+GET {{baseUrl}}/api/submissions/{{submissionId}}/download
+Authorization: Bearer {{token}}
+
+### 32. Submissions: Grade submission (Owner TEACHER / ADMIN)
+PATCH {{baseUrl}}/api/submissions/{{submissionId}}/grade
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "marksObtained": 88.0,
+  "feedback": "Clean architecture and thorough tests."
+}
+
+### 33. Submissions: List pending submissions to grade (TEACHER / ADMIN)
+GET {{baseUrl}}/api/submissions/pending
+Authorization: Bearer {{token}}
+
+### 34. Quiz Attempts: Start quiz attempt (STUDENT)
+POST {{baseUrl}}/api/quizzes/{{quizId}}/attempts
+Authorization: Bearer {{token}}
+
+### 35. Quiz Attempts: Submit answers (STUDENT)
+POST {{baseUrl}}/api/attempts/{{attemptId}}/submit
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "1": [10],
+  "2": [20, 21]
+}
+
+### 36. Quiz Attempts: Get attempt result
+GET {{baseUrl}}/api/attempts/{{attemptId}}
+Authorization: Bearer {{token}}
+
+### 37. Quiz Attempts: List all attempts for quiz (Owner TEACHER / ADMIN)
+GET {{baseUrl}}/api/quizzes/{{quizId}}/attempts
+Authorization: Bearer {{token}}
+
+### 38. Progress: My overall progress & pending tasks (STUDENT, ETag supported)
+GET {{baseUrl}}/api/progress/me
+Authorization: Bearer {{token}}
+
+### 39. Progress: My progress in a specific course (STUDENT)
+GET {{baseUrl}}/api/progress/me/courses/{{courseId}}
+Authorization: Bearer {{token}}
+
+### 40. Progress: All enrolled students' progress in course (Owner TEACHER / ADMIN)
+GET {{baseUrl}}/api/progress/courses/{{courseId}}/students
+Authorization: Bearer {{token}}
