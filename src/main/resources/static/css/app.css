@@ -1,0 +1,120 @@
+:root {
+    --educore-primary: #4f46e5;
+    --educore-primary-dark: #3730a3;
+    --educore-bg: #f8fafc;
+    --educore-surface: #ffffff;
+    --educore-border: #e2e8f0;
+    --educore-text: #0f172a;
+    --educore-muted: #64748b;
+}
+
+body {
+    background-color: var(--educore-bg);
+    color: var(--educore-text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    min-height: 100vh;
+}
+
+.navbar-educore {
+    background: linear-gradient(90deg, #1e1b4b 0%, #312e81 100%);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+}
+
+.navbar-educore .navbar-brand {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.navbar-educore .nav-link {
+    color: rgba(255, 255, 255, 0.82);
+    font-weight: 500;
+    padding: 0.45rem 0.75rem;
+    border-radius: 0.375rem;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.navbar-educore .nav-link:hover,
+.navbar-educore .nav-link.active {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.hero-section {
+    background: linear-gradient(135deg, #1e1b4b 0%, #4f46e5 100%);
+    color: #ffffff;
+    padding: 5rem 0;
+}
+
+.auth-wrapper {
+    min-height: calc(100vh - 64px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    border: 1px solid var(--educore-border);
+    border-radius: 1rem;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+    background-color: var(--educore-surface);
+}
+
+.stat-card {
+    border: 1px solid var(--educore-border);
+    border-radius: 0.85rem;
+    background-color: var(--educore-surface);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+.stat-label {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--educore-muted);
+    font-weight: 600;
+}
+
+.stat-value {
+    font-size: 1.9rem;
+    font-weight: 700;
+    color: var(--educore-text);
+    line-height: 1.2;
+}
+
+.panel-card {
+    border: 1px solid var(--educore-border);
+    border-radius: 0.85rem;
+    background-color: var(--educore-surface);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.role-badge-ADMIN {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.role-badge-TEACHER {
+    background-color: #e0e7ff;
+    color: #3730a3;
+}
+
+.role-badge-STUDENT {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.toast-container-educore {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1090;
+}

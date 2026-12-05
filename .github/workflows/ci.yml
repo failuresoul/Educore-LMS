@@ -1,5 +1,6 @@
 name: CI
 
+# Trigger CI on pushes to feature/fix/develop branches and on PRs targeting develop or main.
 on:
   push:
     branches:
@@ -11,24 +12,64 @@ on:
       - develop
       - main
 
+# Cancel older in-progress CI runs on the same branch/PR when a new commit is pushed.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least-privilege token permissions; `checks: write` is required to publish the JUnit check on PRs.
+permissions:
+  contents: read
+  checks: write
+
 jobs:
+  # 1. Invoke the shared reusable build-and-test workflow (unit + integration tests + JUnit + JaCoCo).
+  run-tests:
+    uses: ./.github/workflows/build-test.yml
+    permissions:
+      contents: read
+      checks: write
+
+  # 2. Thin gate job with exact ID `build-and-test` so branch protection rules requiring
+  #    `build-and-test` match cleanly (GitHub prefixes reusable workflow checks as `<caller> / <callee>`).
   build-and-test:
+    needs: run-tests
     runs-on: ubuntu-latest
     steps:
+      - name: Confirm build-and-test passed
+        run: echo "Reusable build-test workflow passed."
+
+  # Second job: verify the multi-stage Dockerfile builds cleanly after all tests pass (no registry push).
+  docker-build:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      # 1. Check out the repository so Docker has the Dockerfile and build context.
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      # 2. Restore the Maven repository cache saved by `build-and-test` (same key: hash of pom.xml).
+      - name: Set up JDK 21 (restores Maven cache)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
 
-      - name: Make Maven wrapper executable
-        run: chmod +x mvnw
-
-      - name: Build and verify
-        env:
-          SPRING_PROFILES_ACTIVE: test
-        run: ./mvnw -B clean verify
+      # 3. Build the production Docker image locally on the runner without pushing it anywhere.
+      #    The cached ~/.m2/repository is passed in as the `maven-repo` build context so Maven inside
+      #    the image resolves almost everything offline instead of hitting Maven Central, which rate
+      #    limits shared GitHub runner IPs (HTTP 429). Retries with increasing backoff remain as a fallback.
+      - name: Verify Docker image builds
+        run: |
+          mkdir -p "$HOME/.m2/repository"
+          for attempt in 1 2 3; do
+            docker build \
+              --build-context maven-repo="$HOME/.m2/repository" \
+              -t educore-lms:ci . && exit 0
+            [ "$attempt" -eq 3 ] && break
+            delay=$((attempt * 60))
+            echo "Docker build attempt $attempt failed (likely Maven Central 429). Retrying in ${delay}s..."
+            sleep "$delay"
+          done
+          exit 1
