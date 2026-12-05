@@ -1,0 +1,78 @@
+name: CD - Deploy to Railway (Secondary)
+
+# Optional secondary deployment triggered on pushes to `main` (and manual workflow_dispatch).
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: cd-production-railway
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  # 1. Re-run the shared unit + integration test suite before deploying to Railway.
+  test:
+    uses: ./.github/workflows/build-test.yml
+    permissions:
+      contents: read
+      checks: write
+
+  # 2. Deploy the same Docker image to Railway via the official Railway CLI using RAILWAY_TOKEN.
+  deploy-railway:
+    needs: test
+    if: success()
+    runs-on: ubuntu-latest
+    environment:
+      name: production-railway
+      url: ${{ vars.RAILWAY_APP_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js for Railway CLI
+        if: ${{ secrets.RAILWAY_TOKEN != '' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Railway CLI
+        if: ${{ secrets.RAILWAY_TOKEN != '' }}
+        run: npm install -g @railway/cli
+
+      - name: Deploy to Railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_SERVICE_NAME: ${{ vars.RAILWAY_SERVICE_NAME }}
+        run: |
+          if [ -z "$RAILWAY_TOKEN" ]; then
+            echo "::notice::RAILWAY_TOKEN secret is not set; skipping secondary Railway deployment."
+            exit 0
+          fi
+          SERVICE="${RAILWAY_SERVICE_NAME:-educore-lms}"
+          railway up --detach --service "$SERVICE"
+          echo "Railway deployment triggered for service '${SERVICE}'."
+
+      - name: Wait for Railway health check
+        if: ${{ secrets.RAILWAY_TOKEN != '' && vars.RAILWAY_APP_URL != '' }}
+        env:
+          RAILWAY_APP_URL: ${{ vars.RAILWAY_APP_URL }}
+        run: |
+          HEALTH_URL="${RAILWAY_APP_URL%/}/actuator/health"
+          for attempt in $(seq 1 40); do
+            BODY="$(curl -fsS --max-time 10 "$HEALTH_URL" 2>/dev/null || true)"
+            STATUS="$(printf '%s' "$BODY" | python3 -c 'import json, sys; d = json.loads(sys.stdin.read() or "{}"); print(d.get("status", ""))' 2>/dev/null || true)"
+            if [ "$STATUS" = "UP" ]; then
+              echo "Attempt ${attempt}/40: Railway deployment is UP."
+              exit 0
+            fi
+            echo "Attempt ${attempt}/40: status='${STATUS:-unavailable}'. Retrying in 15s..."
+            sleep 15
+          done
+          echo "::error::Railway health check did not report UP within 10 minutes."
+          exit 1
