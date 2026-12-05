@@ -39,10 +39,24 @@ jobs:
 
       # 5. Compile, run unit tests (Surefire: **/*Test.java), run integration tests (Failsafe: **/*IT.java),
       #    and generate the combined JaCoCo coverage report (target/site/jacoco) under the H2 `test` profile.
+      #    Clears any stale *.lastUpdated negative-cache files and retries on transient Maven Central errors.
       - name: Build, test, and verify with JaCoCo
         env:
           SPRING_PROFILES_ACTIVE: test
-        run: ./mvnw -B clean verify
+        run: |
+          for attempt in 1 2 3; do
+            find "$HOME/.m2/repository" -name "*.lastUpdated" -delete 2>/dev/null || true
+            if ./mvnw -B -U clean verify; then
+              exit 0
+            fi
+            if [ -d target/surefire-reports ] || [ -d target/failsafe-reports ]; then
+              echo "Test execution ran and failed; not retrying."
+              exit 1
+            fi
+            [ "$attempt" -eq 3 ] && exit 1
+            echo "Maven dependency resolution failed (attempt $attempt). Retrying in 20s..."
+            sleep 20
+          done
 
       # 6. Publish both Surefire (*Test) and Failsafe (*IT) JUnit XML reports as a GitHub Check on the PR.
       - name: Publish JUnit test results
