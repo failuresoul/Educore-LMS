@@ -52,6 +52,15 @@ public class QuizAttemptController {
         return ResponseEntity.ok(quizAttemptService.getAttempt(attemptId, authentication.getName()));
     }
 
+    @GetMapping("/quizzes/{id}/attempts/me")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<List<AttemptResultResponse>> getMyAttempts(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(quizAttemptService.getMyAttempts(id, authentication.getName()));
+    }
+
     @GetMapping("/quizzes/{id}/attempts")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     public ResponseEntity<List<AttemptResultResponse>> getQuizAttempts(

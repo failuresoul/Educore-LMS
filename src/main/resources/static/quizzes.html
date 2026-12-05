@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quizzes — EduCore LMS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="/css/app.css" rel="stylesheet">
+</head>
+<body>
+<div id="appNavbar"></div>
+
+<main class="container py-4">
+    <div class="page-header">
+        <div class="page-header-main">
+            <span class="icon-chip chip-violet"><i class="bi bi-patch-question"></i></span>
+            <div>
+                <h2>Quizzes</h2>
+                <p class="text-muted mb-0" id="quizzesSubtitle">Timed quizzes for your courses.</p>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <select id="courseSelect" class="form-select form-select-sm" style="min-width: 220px;" aria-label="Course">
+                <option value="">Loading courses...</option>
+            </select>
+            <button type="button" id="newQuizBtn" class="btn btn-primary btn-sm d-none text-nowrap">
+                <i class="bi bi-plus-lg me-1"></i>New Quiz
+            </button>
+        </div>
+    </div>
+
+    <div id="quizList" class="vstack gap-3">
+        <span class="visually-hidden" role="status">Loading quizzes...</span>
+        <div class="panel-card p-4" aria-hidden="true"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line w-75 mb-0"></div></div>
+        <div class="panel-card p-4" aria-hidden="true"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line w-75 mb-0"></div></div>
+        <div class="panel-card p-4" aria-hidden="true"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line w-75 mb-0"></div></div>
+    </div>
+</main>
+
+<!-- Create / Edit Quiz Modal (teacher/admin) -->
+<div class="modal fade" id="quizModal" tabindex="-1" aria-labelledby="quizModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="quizForm" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title" id="quizModalLabel">New Quiz</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="quizIdInput">
+                    <div class="mb-3">
+                        <label for="quizTitleInput" class="form-label">Title</label>
+                        <input type="text" id="quizTitleInput" class="form-control" maxlength="200" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="quizInstructionsInput" class="form-label">Instructions</label>
+                        <textarea id="quizInstructionsInput" class="form-control" rows="3"></textarea>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="quizOpensAtInput" class="form-label">Opens at <span class="text-muted small">(optional)</span></label>
+                            <input type="datetime-local" id="quizOpensAtInput" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="quizClosesAtInput" class="form-label">Closes at <span class="text-muted small">(optional)</span></label>
+                            <input type="datetime-local" id="quizClosesAtInput" class="form-control">
+                        </div>
+                    </div>
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-4">
+                            <label for="quizTimeLimitInput" class="form-label">Time limit (minutes)</label>
+                            <input type="number" id="quizTimeLimitInput" class="form-control" min="1" step="1" placeholder="No limit">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="quizMaxAttemptsInput" class="form-label">Max attempts</label>
+                            <input type="number" id="quizMaxAttemptsInput" class="form-control" min="1" step="1" value="1" required>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check mb-2">
+                                <input type="checkbox" id="quizShuffleInput" class="form-check-input">
+                                <label for="quizShuffleInput" class="form-check-label">Shuffle questions</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Quiz</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add / Edit Question Modal (teacher/admin) -->
+<div class="modal fade" id="questionModal" tabindex="-1" aria-labelledby="questionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="questionForm" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title" id="questionModalLabel">Add Question</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="questionQuizIdInput">
+                    <input type="hidden" id="questionIdInput">
+                    <div class="mb-3">
+                        <label for="questionTextInput" class="form-label">Question</label>
+                        <textarea id="questionTextInput" class="form-control" rows="2" required></textarea>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-8">
+                            <label for="questionTypeInput" class="form-label">Type</label>
+                            <select id="questionTypeInput" class="form-select">
+                                <option value="SINGLE_CHOICE">Single choice (one correct answer)</option>
+                                <option value="MULTIPLE_CHOICE">Multiple choice (one or more correct answers)</option>
+                                <option value="TRUE_FALSE">True / False</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="questionMarksInput" class="form-label">Marks</label>
+                            <input type="number" id="questionMarksInput" class="form-control" min="0.5" step="0.5" value="1" required>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label mb-0">Options <span class="text-muted small" id="optionsHint">Mark the correct answer.</span></label>
+                        <button type="button" id="addOptionBtn" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-plus-lg me-1"></i>Add option
+                        </button>
+                    </div>
+                    <div id="optionsEditor" class="vstack gap-2"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Question</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/course-picker.js"></script>
+<script src="/js/quiz-common.js"></script>
+<script src="/js/quizzes.js"></script>
+</body>
+</html>
