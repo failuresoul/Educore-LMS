@@ -18,7 +18,7 @@ COPY src ./src
 
 # Seed the cache from the optional `maven-repo` context, then package the executable JAR
 RUN --mount=type=bind,from=maven-repo,target=/maven-seed \
-    --mount=type=cache,id=educore-m2,target=/root/.m2/repository \
+    --mount=type=cache,target=/root/.m2/repository \
     cp -a /maven-seed/. /root/.m2/repository/ \
     && mvn -B package -DskipTests
 
