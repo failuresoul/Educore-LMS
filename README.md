@@ -699,3 +699,13 @@ Start the full stack (`cp .env.example .env && docker compose up --build`):
 
 ![Prometheus Targets](docs/images/prometheus-targets.png)
 ![Grafana Dashboard](docs/images/grafana-dashboard.png)
+
+---
+
+## 14. Additional Deployment (Railway)
+
+To demonstrate cloud portability with zero application code changes, EduCore LMS also includes a secondary deployment configuration for **Railway** using the exact same multi-stage [Dockerfile](Dockerfile), `prod` Spring profile, `DataSourceConfig` (`DATABASE_URL` parser), and Cloudinary `StorageService` adapter:
+
+- **Platform Config:** [railway.json](railway.json) configures Railway to build via `Dockerfile`, check `/actuator/health` (120s timeout), and restart on failure.
+- **Secondary CD Workflow:** [.github/workflows/deploy-secondary.yml](.github/workflows/deploy-secondary.yml) (`CD - Deploy to Railway (Secondary)`) runs on pushes to `main` (and `workflow_dispatch`), reuses `.github/workflows/build-test.yml`, deploys via `@railway/cli` using `secrets.RAILWAY_TOKEN`, and polls `${RAILWAY_APP_URL}/actuator/health` until `UP`.
+- **Secondary Live URL:** `https://educore-lms-production-b55cc05b.up.railway.app` *(setup steps and env vars in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#secondary-deployment-railway-railwayjson))*
