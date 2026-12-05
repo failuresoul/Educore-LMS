@@ -162,6 +162,21 @@ public class QuizAttemptService {
         return quizAttemptMapper.toResultResponse(attempt, revealCorrectAnswers);
     }
 
+    /**
+     * Returns the current student's own attempts at a quiz, newest first, so clients can show
+     * attempts used/left and past results. Correct answers are revealed only once the quiz has closed.
+     */
+    @Transactional(readOnly = true)
+    public List<AttemptResultResponse> getMyAttempts(Long quizId, String studentEmail) {
+        User student = findUserByEmail(studentEmail);
+        Quiz quiz = findQuizById(quizId);
+        boolean revealCorrectAnswers = isQuizClosed(quiz, Instant.now());
+
+        return quizAttemptRepository.findByQuizIdAndStudentIdOrderByStartedAtDesc(quizId, student.getId()).stream()
+                .map(attempt -> quizAttemptMapper.toResultResponse(attempt, revealCorrectAnswers))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<AttemptResultResponse> getQuizAttempts(Long quizId, String currentUserEmail) {
         User currentUser = findUserByEmail(currentUserEmail);

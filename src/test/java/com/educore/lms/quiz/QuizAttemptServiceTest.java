@@ -155,6 +155,30 @@ class QuizAttemptServiceTest {
     }
 
     @Test
+    void getMyAttempts_openQuiz_returnsOwnAttemptsWithoutRevealingAnswers() {
+        QuizAttempt attempt = QuizAttempt.builder()
+                .quiz(quiz)
+                .student(student)
+                .attemptNumber(1)
+                .startedAt(Instant.now().minusSeconds(600))
+                .status(AttemptStatus.SUBMITTED)
+                .score(10.0)
+                .build();
+        attempt.setId(60L);
+
+        when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
+        when(quizRepository.findById(20L)).thenReturn(Optional.of(quiz));
+        when(quizAttemptRepository.findByQuizIdAndStudentIdOrderByStartedAtDesc(20L, 5L))
+                .thenReturn(List.of(attempt));
+
+        List<AttemptResultResponse> attempts = quizAttemptService.getMyAttempts(20L, student.getEmail());
+
+        assertThat(attempts).hasSize(1);
+        assertThat(attempts.getFirst().attemptId()).isEqualTo(60L);
+        assertThat(attempts.getFirst().answersRevealed()).isFalse();
+    }
+
+    @Test
     void submitAttempt_afterGracePeriod_marksExpiredAndThrowsBadRequest() {
         QuizAttempt attempt = QuizAttempt.builder()
                 .quiz(quiz)
