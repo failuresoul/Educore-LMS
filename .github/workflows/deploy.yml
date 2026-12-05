@@ -1,0 +1,83 @@
+name: CD - Deploy to Render
+
+# Trigger production deployment only on pushes to `main`, plus manual re-runs via workflow_dispatch.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Serialize production deployments without cancelling an active deploy mid-flight.
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  # 1. Re-run the full unit + integration test suite via the shared reusable workflow before deploying.
+  test:
+    uses: ./.github/workflows/build-test.yml
+    permissions:
+      contents: read
+      checks: write
+
+  # 2. Trigger Render deployment only if `test` succeeded, then poll /actuator/health until UP.
+  deploy:
+    needs: test
+    if: success()
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.RENDER_APP_URL }}
+    steps:
+      # Trigger the Render Deploy Hook without ever printing the secret URL.
+      - name: Trigger Render deployment
+        shell: bash
+        run: |
+          if [ -z "${{ secrets.RENDER_DEPLOY_HOOK_URL }}" ]; then
+            echo "::error::RENDER_DEPLOY_HOOK_URL secret is not configured."
+            exit 1
+          fi
+          curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}" > /dev/null
+          echo "Render deploy hook triggered successfully."
+
+      # Poll <RENDER_APP_URL>/actuator/health every 15s for up to 10 minutes (40 attempts) until status is UP.
+      - name: Wait for production health check
+        shell: bash
+        env:
+          RENDER_APP_URL: ${{ vars.RENDER_APP_URL }}
+        run: |
+          if [ -z "$RENDER_APP_URL" ]; then
+            echo "::error::RENDER_APP_URL repository variable is not configured."
+            exit 1
+          fi
+
+          HEALTH_URL="${RENDER_APP_URL%/}/actuator/health"
+          MAX_ATTEMPTS=40
+          SLEEP_SECONDS=15
+
+          echo "Polling ${HEALTH_URL} every ${SLEEP_SECONDS}s (up to 10 minutes)..."
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            BODY="$(curl -fsS --max-time 10 "$HEALTH_URL" 2>/dev/null || true)"
+            STATUS="$(printf '%s' "$BODY" | python3 -c 'import json, sys; d = json.loads(sys.stdin.read() or "{}"); print(d.get("status", ""))' 2>/dev/null || true)"
+
+            if [ "$STATUS" = "UP" ]; then
+              echo "Attempt ${attempt}/${MAX_ATTEMPTS}: Production is UP."
+              {
+                echo "## Production Deployment Succeeded"
+                echo "- **Environment:** production"
+                echo "- **URL:** ${RENDER_APP_URL}"
+                echo "- **Health Check:** \`UP\` (attempt ${attempt}/${MAX_ATTEMPTS})"
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+
+            echo "Attempt ${attempt}/${MAX_ATTEMPTS}: status='${STATUS:-unavailable}'. Retrying in ${SLEEP_SECONDS}s..."
+            sleep "$SLEEP_SECONDS"
+          done
+
+          echo "::error::Production health check did not report UP within 10 minutes."
+          exit 1
