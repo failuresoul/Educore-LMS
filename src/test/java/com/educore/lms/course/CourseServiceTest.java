@@ -42,6 +42,9 @@ class CourseServiceTest {
     private UserRepository userRepository;
 
     private CourseMapper courseMapper;
+
+    @Mock
+    private CourseContentCleaner courseContentCleaner;
     private CourseService courseService;
 
     private User teacher;
@@ -57,7 +60,8 @@ class CourseServiceTest {
                 courseModuleRepository,
                 enrollmentRepository,
                 userRepository,
-                courseMapper
+                courseMapper,
+                courseContentCleaner
         );
 
         Role teacherRole = Role.builder().name(RoleName.TEACHER).build();
@@ -206,7 +210,7 @@ class CourseServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("Course not found with id: 999");
 
-        verify(courseRepository, never()).delete(any(Course.class));
+        verify(courseContentCleaner, never()).deleteCourse(any(Course.class));
     }
 
     @Test
@@ -218,7 +222,7 @@ class CourseServiceTest {
                 .isInstanceOf(ForbiddenOperationException.class)
                 .hasMessageContaining("not authorized to delete");
 
-        verify(courseRepository, never()).delete(any(Course.class));
+        verify(courseContentCleaner, never()).deleteCourse(any(Course.class));
     }
 
     @Test
@@ -228,7 +232,7 @@ class CourseServiceTest {
 
         courseService.deleteCourse(100L, "admin@educore.edu");
 
-        verify(courseRepository).delete(sampleCourse);
+        verify(courseContentCleaner).deleteCourse(sampleCourse);
     }
 
     @Test

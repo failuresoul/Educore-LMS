@@ -9,4 +9,8 @@ public interface ForumThreadRepository extends JpaRepository<ForumThread, Long> 
     Page<ForumThread> findByCourseId(Long courseId, Pageable pageable);
 
     Page<ForumThread> findByCourseIdAndResolvedFalse(Long courseId, Pageable pageable);
+
+    java.util.List<ForumThread> findByCourseId(Long courseId);
+
+    java.util.List<ForumThread> findByAuthorId(Long authorId);
 }

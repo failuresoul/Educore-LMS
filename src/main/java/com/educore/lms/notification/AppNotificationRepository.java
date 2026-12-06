@@ -16,4 +16,6 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
     @Modifying
     @Query("UPDATE AppNotification n SET n.read = true WHERE n.recipient.id = :recipientId AND n.read = false")
     int markAllAsReadByRecipientId(@Param("recipientId") Long recipientId);
+
+    java.util.List<AppNotification> findByRecipientId(Long recipientId);
 }
