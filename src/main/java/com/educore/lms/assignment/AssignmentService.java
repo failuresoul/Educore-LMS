@@ -153,6 +153,23 @@ public class AssignmentService {
     }
 
     @Transactional
+    public void deleteAttachment(Long id, String currentUserEmail) {
+        Assignment assignment = findAssignmentById(id);
+        User currentUser = findUserByEmail(currentUserEmail);
+        verifyCourseOwnerOrAdmin(assignment.getCourse(), currentUser, "remove attachments in");
+
+        if (!StringUtils.hasText(assignment.getStorageKey())) {
+            throw new ResourceNotFoundException("This assignment has no attached file");
+        }
+
+        storageService.delete(assignment.getStorageKey());
+        assignment.setStorageKey(null);
+        assignment.setAttachmentFileName(null);
+        assignment.setAttachmentContentType(null);
+        assignmentRepository.save(assignment);
+    }
+
+    @Transactional
     public void delete(Long id, String currentUserEmail) {
         Assignment assignment = findAssignmentById(id);
         User currentUser = findUserByEmail(currentUserEmail);
