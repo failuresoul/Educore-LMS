@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications — EduCore LMS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="/css/app.css" rel="stylesheet">
+</head>
+<body>
+<div id="appNavbar"></div>
+
+<main class="container py-4" style="max-width: 900px;">
+    <div class="page-header">
+        <div class="page-header-main">
+            <span class="icon-chip chip-indigo"><i class="bi bi-bell"></i></span>
+            <div>
+                <h2>Notifications</h2>
+                <p id="notificationsSubtitle" aria-live="polite">Grades, notices, replies and new quizzes, newest first.</p>
+            </div>
+        </div>
+        <button type="button" id="markAllReadBtn" class="btn btn-outline-primary btn-sm" disabled>
+            <i class="bi bi-check2-all me-1"></i>Mark all read
+        </button>
+    </div>
+
+    <div id="notificationList" class="panel-card notif-page-list" aria-busy="true">
+        <span class="visually-hidden" role="status">Loading notifications...</span>
+        <div class="d-flex gap-3 p-4 border-bottom" aria-hidden="true"><div class="skeleton" style="width:38px;height:38px;border-radius:11px;"></div><div class="flex-grow-1"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line w-75 mb-0"></div></div></div>
+        <div class="d-flex gap-3 p-4 border-bottom" aria-hidden="true"><div class="skeleton" style="width:38px;height:38px;border-radius:11px;"></div><div class="flex-grow-1"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line w-75 mb-0"></div></div></div>
+        <div class="d-flex gap-3 p-4" aria-hidden="true"><div class="skeleton" style="width:38px;height:38px;border-radius:11px;"></div><div class="flex-grow-1"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line w-75 mb-0"></div></div></div>
+    </div>
+
+    <nav id="notificationPager" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 d-none"
+         aria-label="Notification pages">
+        <span id="pageInfo" class="small text-muted" aria-live="polite"></span>
+        <div class="btn-group">
+            <button type="button" id="prevPageBtn" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-chevron-left me-1"></i>Previous
+            </button>
+            <button type="button" id="nextPageBtn" class="btn btn-outline-secondary btn-sm">
+                Next<i class="bi bi-chevron-right ms-1"></i>
+            </button>
+        </div>
+    </nav>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/notifications.js"></script>
+</body>
+</html>
