@@ -246,33 +246,6 @@
         }
     }
 
-    async function downloadProtectedFile(url, fallbackName) {
-        const token = EduCoreApi.getToken();
-        const response = await fetch(url, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {}
-        });
-        if (!response.ok) {
-            let msg = "Download failed";
-            try {
-                const err = await response.json();
-                msg = err.message || msg;
-            } catch (_e) {
-                // ignore
-            }
-            EduCoreApi.showToast(msg, "danger");
-            return;
-        }
-        const blob = await response.blob();
-        const objectUrl = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = objectUrl;
-        link.download = fallbackName || "download";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(objectUrl);
-    }
-
     document.addEventListener("submit", async (e) => {
         const form = e.target.closest(".upload-material-form");
         if (!form) {
@@ -327,7 +300,12 @@
                 EduCoreApi.showToast("Module deleted.", "info");
                 await loadModules();
             } else if (action === "download-material") {
-                await downloadProtectedFile(`/api/materials/${btn.dataset.id}/download`, btn.dataset.filename);
+                btn.disabled = true;
+                try {
+                    await EduCoreApi.downloadFile(`/api/materials/${btn.dataset.id}/download`, btn.dataset.filename);
+                } finally {
+                    btn.disabled = false;
+                }
             } else if (action === "delete-material") {
                 const matId = Number(btn.dataset.id);
                 const moduleId = Number(btn.dataset.moduleId);
