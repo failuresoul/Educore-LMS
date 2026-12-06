@@ -148,12 +148,14 @@
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label small mb-1">File</label>
-                                            <input type="file" name="file" class="form-control form-control-sm" required>
+                                            <input type="file" name="file" class="form-control form-control-sm"
+                                                   accept=".pdf,.docx,.pptx,.xlsx,.zip,.png,.jpg,.mp4,.txt" required>
                                         </div>
                                         <div class="col-md-2">
                                             <button type="submit" class="btn btn-primary btn-sm w-100">Upload</button>
                                         </div>
                                     </div>
+                                    <div class="form-text mt-1">PDF, DOCX, PPTX, XLSX, ZIP, PNG, JPG, MP4 or TXT, up to 20 MB</div>
                                 </form>
                             </div>
                         </div>
@@ -252,6 +254,12 @@
             return;
         }
         e.preventDefault();
+        const fileInput = form.querySelector("input[name='file']");
+        const file = fileInput && fileInput.files && fileInput.files[0];
+        if (file && file.size > 20 * 1024 * 1024) {
+            EduCoreApi.showToast("File size exceeds the 20 MB limit.", "warning");
+            return;
+        }
         const moduleId = Number(form.dataset.moduleId);
         const formData = new FormData(form);
         try {
