@@ -1710,6 +1710,91 @@ body.app-shell > main {
     overflow: hidden;
 }
 
+.notif-footer {
+    display: block;
+    padding: 0.7rem 1rem;
+    text-align: center;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--educore-primary);
+    border-top: 1px solid var(--educore-border);
+    background: #fafbff;
+}
+
+.notif-footer:hover,
+.notif-footer:focus {
+    background: #eef2ff;
+    color: var(--educore-primary);
+}
+
+/* Notifications page */
+.notif-page-list {
+    overflow: hidden;
+}
+
+.notif-row {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.9rem;
+    width: 100%;
+    padding: 1rem 1.25rem;
+    text-align: left;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.15s ease;
+}
+
+.notif-row:last-child {
+    border-bottom: 0;
+}
+
+.notif-row:hover,
+.notif-row:focus-visible {
+    background-color: #f8fafc;
+}
+
+.notif-row:focus-visible {
+    outline: 2px solid var(--educore-primary);
+    outline-offset: -2px;
+}
+
+.notif-row.notif-unread {
+    background-color: #f5f7ff;
+}
+
+.notif-row.notif-unread::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: var(--educore-primary);
+}
+
+.notif-row.notif-unread .notif-row-title {
+    font-weight: 700;
+}
+
+.notif-row-body {
+    color: var(--educore-muted);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.notif-row-open {
+    align-self: center;
+    color: #94a3b8;
+    transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.notif-row:hover .notif-row-open {
+    color: var(--educore-primary);
+    transform: translateX(2px);
+}
+
 /* -------------------------------------------------------- content helpers */
 
 .text-prewrap {
