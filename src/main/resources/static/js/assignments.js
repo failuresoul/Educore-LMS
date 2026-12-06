@@ -220,7 +220,12 @@
                         <div class="alert alert-light border mt-3 mb-2 py-2 px-3 small">
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                                 <div>
-                                    <strong>Your Submission:</strong> ${EduCoreApi.escapeHtml(sub.originalFileName || "Submitted")}
+                                    <strong>Your Submission:</strong>
+                                    <button type="button" class="btn btn-link btn-sm p-0 align-baseline text-decoration-none"
+                                            data-action="download-submission" data-id="${sub.id}"
+                                            data-filename="${EduCoreApi.escapeHtml(sub.originalFileName || "submission")}">
+                                        <i class="bi bi-download me-1"></i>${EduCoreApi.escapeHtml(sub.originalFileName || "Download")}
+                                    </button>
                                     <span class="badge bg-primary-subtle text-primary ms-1">${EduCoreApi.escapeHtml(sub.status)}</span>
                                     ${sub.late ? `<span class="badge bg-danger-subtle text-danger ms-1">LATE</span>` : ""}
                                 </div>
@@ -321,6 +326,13 @@
                 btn.disabled = true;
                 try {
                     await EduCoreApi.downloadFile(`/api/assignments/${id}/attachment`, btn.dataset.filename);
+                } finally {
+                    btn.disabled = false;
+                }
+            } else if (action === "download-submission") {
+                btn.disabled = true;
+                try {
+                    await EduCoreApi.downloadFile(`/api/submissions/${id}/download`, btn.dataset.filename);
                 } finally {
                     btn.disabled = false;
                 }
