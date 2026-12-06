@@ -17,6 +17,7 @@ import com.educore.lms.user.Role;
 import com.educore.lms.user.RoleName;
 import com.educore.lms.user.User;
 import com.educore.lms.user.UserRepository;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -228,5 +229,24 @@ class CourseServiceTest {
         courseService.deleteCourse(100L, "admin@educore.edu");
 
         verify(courseRepository).delete(sampleCourse);
+    }
+
+    @Test
+    void getMyCourses_admin_returnsAllCoursesIncludingDrafts() {
+        Course draft = Course.builder()
+                .code("CSE4100")
+                .title("Draft Course")
+                .credit(3.0)
+                .published(false)
+                .teacher(otherTeacher)
+                .build();
+        draft.setId(200L);
+        when(userRepository.findByEmail("admin@educore.edu")).thenReturn(Optional.of(admin));
+        when(courseRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(draft, sampleCourse));
+
+        List<CourseResponse> courses = courseService.getMyCourses("admin@educore.edu");
+
+        assertThat(courses).extracting(CourseResponse::code).containsExactly("CSE4100", "CSE3220");
+        verify(courseRepository, never()).findByTeacherIdOrderByCreatedAtDesc(any());
     }
 }

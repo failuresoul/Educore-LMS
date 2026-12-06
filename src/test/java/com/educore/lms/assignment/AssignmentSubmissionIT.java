@@ -194,6 +194,59 @@ class AssignmentSubmissionIT {
                 .andExpect(jsonPath("$[0].feedback").value("Well structured!"));
     }
 
+    @Test
+    void attachment_uploadedByTeacher_isDownloadableByEnrolledStudentOnlyAfterPublish() throws Exception {
+        String teacherToken = loginAndGetToken(TEACHER_EMAIL);
+        String studentToken = loginAndGetToken(STUDENT_EMAIL);
+        byte[] briefBytes = "assignment-brief".getBytes(StandardCharsets.UTF_8);
+
+        // 1. Teacher creates an assignment with an attached file (multipart)
+        AssignmentRequest createReq = new AssignmentRequest(
+                "Lab With Brief", "Read the attached brief", Instant.now().plus(3, ChronoUnit.DAYS), 20.0, false, 0.0);
+        MockMultipartFile assignmentPart = new MockMultipartFile(
+                "assignment", "", MediaType.APPLICATION_JSON_VALUE, objectMapper.writeValueAsBytes(createReq));
+        MockMultipartFile filePart = new MockMultipartFile(
+                "file", "lab brief.pdf", MediaType.APPLICATION_PDF_VALUE, briefBytes);
+        MvcResult createResult = mockMvc.perform(multipart("/api/courses/{courseId}/assignments", course.getId())
+                        .file(assignmentPart)
+                        .file(filePart)
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.attachmentFileName").value("lab brief.pdf"))
+                .andReturn();
+        JsonNode created = objectMapper.readTree(createResult.getResponse().getContentAsString());
+        long assignmentId = created.get("id").asLong();
+        String attachmentUrl = created.get("attachmentUrl").asText();
+        org.assertj.core.api.Assertions.assertThat(attachmentUrl)
+                .isEqualTo("/api/assignments/" + assignmentId + "/attachment");
+
+        // 2. Student cannot download it while the assignment is still a draft
+        mockMvc.perform(get(attachmentUrl).header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isForbidden());
+
+        // 3. Teacher publishes
+        mockMvc.perform(patch("/api/assignments/{id}/publish", assignmentId)
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk());
+
+        // 4. Student sees the attachment in the course list and downloads the exact file
+        mockMvc.perform(get("/api/courses/{courseId}/assignments", course.getId())
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + assignmentId + ")].attachmentFileName").value("lab brief.pdf"));
+
+        MvcResult download = mockMvc.perform(get(attachmentUrl).header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition", org.hamcrest.Matchers.containsString("attachment")))
+                .andReturn();
+        org.assertj.core.api.Assertions.assertThat(download.getResponse().getContentAsByteArray())
+                .isEqualTo(briefBytes);
+
+        // 5. Anonymous requests are rejected
+        mockMvc.perform(get(attachmentUrl)).andExpect(status().isUnauthorized());
+    }
+
     private String loginAndGetToken(String email) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

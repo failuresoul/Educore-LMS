@@ -182,6 +182,42 @@
         return data;
     }
 
+    /**
+     * Downloads a file from a protected endpoint. A plain <a href> cannot send the JWT,
+     * so the file is fetched with the Authorization header and saved from a blob.
+     */
+    async function downloadFile(url, fallbackName = "download") {
+        const token = getToken();
+        const response = await fetch(url, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        if (response.status === 401) {
+            clearAuth();
+            window.location.href = "/login.html";
+            return;
+        }
+        if (!response.ok) {
+            let message = "Download failed";
+            try {
+                const err = await response.json();
+                message = err.message || message;
+            } catch (_e) {
+                // non-JSON error body
+            }
+            showToast(message, "danger");
+            return;
+        }
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = fallbackName || "download";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    }
+
     function requireAuth() {
         if (!getToken()) {
             window.location.href = "/login.html";
@@ -632,6 +668,7 @@
 
     global.EduCoreApi = {
         apiFetch,
+        downloadFile,
         getToken,
         getStoredUser,
         setAuth,

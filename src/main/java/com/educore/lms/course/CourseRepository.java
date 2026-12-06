@@ -26,6 +26,8 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     List<Course> findByTeacherIdOrderByCreatedAtDesc(Long teacherId);
 
+    List<Course> findAllByOrderByCreatedAtDesc();
+
     @Query("SELECT DISTINCT c FROM Course c "
             + "JOIN com.educore.lms.enrollment.Enrollment e ON e.course.id = c.id "
             + "WHERE e.student.id = :studentId AND e.status = com.educore.lms.enrollment.EnrollmentStatus.ACTIVE "
