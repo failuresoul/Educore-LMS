@@ -16,6 +16,7 @@
     const canPost = isAdmin || isTeacher;
 
     const noticeList = document.getElementById("noticeList");
+    const noticeTabs = document.getElementById("noticeTabs");
     const toggleFormBtn = document.getElementById("toggleNoticeFormBtn");
     const formCollapseEl = document.getElementById("noticeFormCollapse");
     const noticeForm = document.getElementById("noticeForm");
@@ -30,6 +31,7 @@
     const PRIORITY_LABEL = { URGENT: "Urgent", IMPORTANT: "Important", NORMAL: "Normal" };
 
     let myCourseIds = new Set();
+    let currentTab = "active";
 
     function sortNotices(notices) {
         return notices.slice().sort((a, b) => {
@@ -52,11 +54,16 @@
         };
     }
 
-    function renderNotice(n) {
+    function renderNotice(n, options) {
+        const archived = Boolean(options && options.archived);
         const perms = canModerate(n);
         const audience = n.courseId
             ? `<span class="badge bg-light text-dark border"><i class="bi bi-journal-bookmark me-1"></i>${esc(n.courseTitle || "Course")}</span>`
             : `<span class="badge bg-light text-dark border"><i class="bi bi-globe me-1"></i>All users</span>`;
+
+        const expiredBadge = archived
+            ? `<span class="badge bg-secondary"><i class="bi bi-clock-history me-1"></i>Expired</span>`
+            : "";
 
         const actions = perms.pin || perms.remove
             ? `<div class="d-flex gap-2 ms-auto">
@@ -68,10 +75,11 @@
             : "";
 
         return `
-            <article class="panel-card p-3 p-md-4 ${n.pinned ? "notice-pinned" : ""}">
+            <article class="panel-card p-3 p-md-4 ${!archived && n.pinned ? "notice-pinned" : ""}">
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                     ${n.pinned ? `<span class="badge bg-primary"><i class="bi bi-pin-angle-fill me-1"></i>Pinned</span>` : ""}
                     <span class="badge priority-badge-${esc(n.priority)}">${esc(PRIORITY_LABEL[n.priority] || n.priority)}</span>
+                    ${expiredBadge}
                     ${audience}
                     ${actions}
                 </div>
@@ -79,23 +87,52 @@
                 <p class="mb-2 text-prewrap">${esc(n.content)}</p>
                 <div class="small text-muted">
                     ${esc(n.authorName || "Unknown")} &bull; ${esc(new Date(n.publishedAt || n.createdAt).toLocaleString())}
-                    ${n.expiresAt ? ` &bull; Expires ${esc(new Date(n.expiresAt).toLocaleString())}` : ""}
+                    ${n.expiresAt ? ` &bull; ${archived ? "Expired" : "Expires"} ${esc(new Date(n.expiresAt).toLocaleString())}` : ""}
                 </div>
             </article>
         `;
     }
 
     async function loadNotices() {
+        const isArchived = currentTab === "archived" && canPost;
+        const endpoint = isArchived ? "/api/notices/archived" : "/api/notices";
         try {
-            const notices = (await api.apiFetch("/api/notices")) || [];
+            const notices = (await api.apiFetch(endpoint)) || [];
             if (!notices.length) {
-                noticeList.innerHTML = `<div class="panel-card p-4 text-center text-muted">No notices right now.</div>`;
+                noticeList.innerHTML = `<div class="panel-card p-4 text-center text-muted">${isArchived ? "No archived notices." : "No notices right now."}</div>`;
                 return;
             }
-            noticeList.innerHTML = sortNotices(notices).map(renderNotice).join("");
+            const ordered = isArchived
+                ? notices.slice().sort((a, b) => new Date(b.publishedAt || b.createdAt) - new Date(a.publishedAt || a.createdAt))
+                : sortNotices(notices);
+            noticeList.innerHTML = ordered.map((n) => renderNotice(n, { archived: isArchived })).join("");
         } catch (_err) {
             noticeList.innerHTML = `<div class="panel-card p-4 text-center text-danger">Failed to load notices.</div>`;
         }
+    }
+
+    function setUpTabs() {
+        if (!canPost || !noticeTabs) {
+            return;
+        }
+        noticeTabs.classList.remove("d-none");
+        noticeTabs.addEventListener("click", (e) => {
+            const btn = e.target.closest("button[data-tab]");
+            if (!btn) {
+                return;
+            }
+            const nextTab = btn.dataset.tab;
+            if (nextTab === currentTab) {
+                return;
+            }
+            currentTab = nextTab;
+            noticeTabs.querySelectorAll("button[data-tab]").forEach((tabBtn) => {
+                const active = tabBtn.dataset.tab === currentTab;
+                tabBtn.classList.toggle("active", active);
+                tabBtn.setAttribute("aria-selected", active ? "true" : "false");
+            });
+            loadNotices();
+        });
     }
 
     async function setUpForm() {
@@ -183,6 +220,7 @@
     });
 
     async function init() {
+        setUpTabs();
         await setUpForm();
         await loadNotices();
     }
