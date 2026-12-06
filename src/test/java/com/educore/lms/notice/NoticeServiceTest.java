@@ -328,4 +328,100 @@ class NoticeServiceTest {
                 eq(Set.of(ChannelType.IN_APP, ChannelType.EMAIL))
         );
     }
+
+    @Test
+    void getArchivedNotices_byTeacher_returnsOnlyOwnCourseExpiredNewestFirst() {
+        Instant now = Instant.now();
+
+        Notice olderExpired = Notice.builder()
+                .title("Older Expired Course Notice")
+                .content("Body")
+                .course(course)
+                .author(ownerTeacher)
+                .pinned(true)
+                .priority(NoticePriority.NORMAL)
+                .publishedAt(now.minus(5, ChronoUnit.DAYS))
+                .expiresAt(now.minus(2, ChronoUnit.DAYS))
+                .build();
+        olderExpired.setId(701L);
+
+        Notice newerExpired = Notice.builder()
+                .title("Newer Expired Course Notice")
+                .content("Body")
+                .course(course)
+                .author(ownerTeacher)
+                .pinned(false)
+                .priority(NoticePriority.IMPORTANT)
+                .publishedAt(now.minus(2, ChronoUnit.DAYS))
+                .expiresAt(now.minus(1, ChronoUnit.HOURS))
+                .build();
+        newerExpired.setId(702L);
+
+        Notice activeNotice = Notice.builder()
+                .title("Still Active")
+                .content("Body")
+                .course(course)
+                .author(ownerTeacher)
+                .publishedAt(now.minus(1, ChronoUnit.HOURS))
+                .expiresAt(now.plus(1, ChronoUnit.DAYS))
+                .build();
+        activeNotice.setId(703L);
+
+        when(userRepository.findByEmail("turing@educore.edu")).thenReturn(Optional.of(ownerTeacher));
+        when(courseRepository.findByTeacherIdOrderByCreatedAtDesc(10L)).thenReturn(List.of(course));
+        when(noticeRepository.findExpiredByCourseIds(eq(Set.of(100L)), any(Instant.class)))
+                .thenReturn(List.of(olderExpired, newerExpired, activeNotice));
+
+        List<NoticeResponse> result = noticeService.getArchivedNotices("turing@educore.edu");
+
+        assertThat(result).extracting(NoticeResponse::title)
+                .containsExactly("Newer Expired Course Notice", "Older Expired Course Notice");
+        verify(noticeRepository, never()).findAllExpiredNotices(any());
+    }
+
+    @Test
+    void getArchivedNotices_byStudent_throwsForbiddenOperationException() {
+        when(userRepository.findByEmail("alice@educore.edu")).thenReturn(Optional.of(student));
+
+        assertThatThrownBy(() -> noticeService.getArchivedNotices("alice@educore.edu"))
+                .isInstanceOf(ForbiddenOperationException.class)
+                .hasMessageContaining("Only teachers and administrators");
+
+        verify(noticeRepository, never()).findAllExpiredNotices(any());
+        verify(noticeRepository, never()).findExpiredByCourseIds(any(), any());
+    }
+
+    @Test
+    void getArchivedNotices_byAdmin_returnsAllExpiredNoticesNewestFirst() {
+        Instant now = Instant.now();
+
+        Notice expiredGlobal = Notice.builder()
+                .title("Expired Global")
+                .content("Body")
+                .course(null)
+                .author(admin)
+                .publishedAt(now.minus(1, ChronoUnit.DAYS))
+                .expiresAt(now.minus(1, ChronoUnit.HOURS))
+                .build();
+        expiredGlobal.setId(801L);
+
+        Notice expiredCourse = Notice.builder()
+                .title("Expired Course")
+                .content("Body")
+                .course(course)
+                .author(ownerTeacher)
+                .publishedAt(now.minus(3, ChronoUnit.DAYS))
+                .expiresAt(now.minus(2, ChronoUnit.DAYS))
+                .build();
+        expiredCourse.setId(802L);
+
+        when(userRepository.findByEmail("admin@educore.edu")).thenReturn(Optional.of(admin));
+        when(noticeRepository.findAllExpiredNotices(any(Instant.class)))
+                .thenReturn(List.of(expiredCourse, expiredGlobal));
+
+        List<NoticeResponse> result = noticeService.getArchivedNotices("admin@educore.edu");
+
+        assertThat(result).extracting(NoticeResponse::title)
+                .containsExactly("Expired Global", "Expired Course");
+    }
 }

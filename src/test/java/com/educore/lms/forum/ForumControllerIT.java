@@ -1,5 +1,8 @@
 package com.educore.lms.forum;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.not;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -130,8 +133,55 @@ class ForumControllerIT {
                 .andExpect(jsonPath("$.posts.length()").value(0));
     }
 
+    @Test
+    void getCourseThreads_withSearch_matchesTitleOrBodyCaseInsensitivelyWithUnresolvedAndPaging() throws Exception {
+        String studentAuth = fixtures.bearer(STUDENT_EMAIL);
+
+        createQuestionThread(studentAuth, "Routing tables explained", "What does each column mean?");
+        createQuestionThread(studentAuth, "Subnet masks", "How does a /26 mask affect ROUTING?");
+        long resolvedId = createQuestionThread(studentAuth, "Routing loops", "Why do loops happen?");
+        createQuestionThread(studentAuth, "Firewalls", "How do iptables rules work?");
+        threadRepository.findById(resolvedId).ifPresent(thread -> {
+            thread.setResolved(true);
+            threadRepository.save(thread);
+        });
+
+        // Title or body, any case: 3 matches; "Firewalls" is excluded.
+        mockMvc.perform(get("/api/courses/{courseId}/threads", course.getId())
+                        .param("search", "rOuTiNg")
+                        .header(HttpHeaders.AUTHORIZATION, studentAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content[*].title", containsInAnyOrder(
+                        "Routing tables explained", "Subnet masks", "Routing loops")));
+
+        // Combined with unresolved=true and paging: 2 matches, one per page.
+        mockMvc.perform(get("/api/courses/{courseId}/threads", course.getId())
+                        .param("search", "routing")
+                        .param("unresolved", "true")
+                        .param("page", "0")
+                        .param("size", "1")
+                        .header(HttpHeaders.AUTHORIZATION, studentAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].title", not("Routing loops")));
+
+        // LIKE wildcards in the search text are matched literally.
+        mockMvc.perform(get("/api/courses/{courseId}/threads", course.getId())
+                        .param("search", "%")
+                        .header(HttpHeaders.AUTHORIZATION, studentAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
     private long createQuestionThread(String auth, String title) throws Exception {
-        ThreadRequest request = new ThreadRequest(title, "Could someone explain this?", ThreadType.QUESTION);
+        return createQuestionThread(auth, title, "Could someone explain this?");
+    }
+
+    private long createQuestionThread(String auth, String title, String body) throws Exception {
+        ThreadRequest request = new ThreadRequest(title, body, ThreadType.QUESTION);
         MvcResult created = mockMvc.perform(post("/api/courses/{courseId}/threads", course.getId())
                         .header(HttpHeaders.AUTHORIZATION, auth)
                         .contentType(MediaType.APPLICATION_JSON)

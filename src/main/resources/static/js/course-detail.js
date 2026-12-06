@@ -148,12 +148,14 @@
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label small mb-1">File</label>
-                                            <input type="file" name="file" class="form-control form-control-sm" required>
+                                            <input type="file" name="file" class="form-control form-control-sm"
+                                                   accept=".pdf,.docx,.pptx,.xlsx,.zip,.png,.jpg,.mp4,.txt" required>
                                         </div>
                                         <div class="col-md-2">
                                             <button type="submit" class="btn btn-primary btn-sm w-100">Upload</button>
                                         </div>
                                     </div>
+                                    <div class="form-text mt-1">PDF, DOCX, PPTX, XLSX, ZIP, PNG, JPG, MP4 or TXT, up to 20 MB</div>
                                 </form>
                             </div>
                         </div>
@@ -246,39 +248,18 @@
         }
     }
 
-    async function downloadProtectedFile(url, fallbackName) {
-        const token = EduCoreApi.getToken();
-        const response = await fetch(url, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {}
-        });
-        if (!response.ok) {
-            let msg = "Download failed";
-            try {
-                const err = await response.json();
-                msg = err.message || msg;
-            } catch (_e) {
-                // ignore
-            }
-            EduCoreApi.showToast(msg, "danger");
-            return;
-        }
-        const blob = await response.blob();
-        const objectUrl = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = objectUrl;
-        link.download = fallbackName || "download";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(objectUrl);
-    }
-
     document.addEventListener("submit", async (e) => {
         const form = e.target.closest(".upload-material-form");
         if (!form) {
             return;
         }
         e.preventDefault();
+        const fileInput = form.querySelector("input[name='file']");
+        const file = fileInput && fileInput.files && fileInput.files[0];
+        if (file && file.size > 20 * 1024 * 1024) {
+            EduCoreApi.showToast("File size exceeds the 20 MB limit.", "warning");
+            return;
+        }
         const moduleId = Number(form.dataset.moduleId);
         const formData = new FormData(form);
         try {
@@ -327,7 +308,12 @@
                 EduCoreApi.showToast("Module deleted.", "info");
                 await loadModules();
             } else if (action === "download-material") {
-                await downloadProtectedFile(`/api/materials/${btn.dataset.id}/download`, btn.dataset.filename);
+                btn.disabled = true;
+                try {
+                    await EduCoreApi.downloadFile(`/api/materials/${btn.dataset.id}/download`, btn.dataset.filename);
+                } finally {
+                    btn.disabled = false;
+                }
             } else if (action === "delete-material") {
                 const matId = Number(btn.dataset.id);
                 const moduleId = Number(btn.dataset.moduleId);

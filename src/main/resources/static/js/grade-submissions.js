@@ -106,39 +106,17 @@
         }
     }
 
-    async function downloadSubmission(submissionId, filename) {
-        const token = EduCoreApi.getToken();
-        const response = await fetch(`/api/submissions/${submissionId}/download`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {}
-        });
-        if (!response.ok) {
-            let msg = "Download failed";
-            try {
-                const err = await response.json();
-                msg = err.message || msg;
-            } catch (_e) {
-                // ignore
-            }
-            EduCoreApi.showToast(msg, "danger");
-            return;
-        }
-        const blob = await response.blob();
-        const objectUrl = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = objectUrl;
-        link.download = filename || "submission";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(objectUrl);
-    }
-
     document.addEventListener("click", async (e) => {
         const btn = e.target.closest("button[data-action='download']");
         if (!btn) {
             return;
         }
-        await downloadSubmission(btn.dataset.id, btn.dataset.filename);
+        btn.disabled = true;
+        try {
+            await EduCoreApi.downloadFile(`/api/submissions/${btn.dataset.id}/download`, btn.dataset.filename);
+        } finally {
+            btn.disabled = false;
+        }
     });
 
     document.addEventListener("submit", async (e) => {

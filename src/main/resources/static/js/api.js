@@ -339,7 +339,8 @@
         const active = ACTIVE_ALIASES[activeFile] || activeFile;
         const sections = navSections(user);
 
-        let sectionLabel = "EduCore";
+        // Pages outside the sidebar menu name their own breadcrumb section.
+        let sectionLabel = { "notifications.html": "Account" }[active] || null;
         const navHtml = sections.map((section) => `
             <div class="sidebar-section">${section.title}</div>
             ${section.items.map((item) => {
@@ -419,7 +420,7 @@
                     <i class="bi bi-list"></i>
                 </button>
                 <div class="topbar-title flex-grow-1">
-                    <div class="topbar-breadcrumb">EduCore <i class="bi bi-chevron-right" style="font-size: 0.6rem;"></i> ${escapeHtml(sectionLabel)}</div>
+                    <div class="topbar-breadcrumb">EduCore${sectionLabel ? ` <i class="bi bi-chevron-right" style="font-size: 0.6rem;"></i> ${escapeHtml(sectionLabel)}` : ""}</div>
                     <div class="topbar-page" id="topbarPageTitle">${escapeHtml(pageTitle())}</div>
                 </div>
                 <div class="d-flex align-items-center gap-2">${userMenu}</div>
@@ -479,6 +480,9 @@
                     <div id="notifList" class="notif-list">
                         <div class="px-3 py-4 small text-muted text-center">Loading...</div>
                     </div>
+                    <a href="/notifications.html" class="notif-footer">
+                        View all notifications <i class="bi bi-arrow-right ms-1"></i>
+                    </a>
                 </div>
             </div>
         `;
@@ -625,6 +629,7 @@
             try {
                 await apiFetch("/api/notifications/me/read-all", { method: "PATCH" });
                 setUnreadBadge(0);
+                document.dispatchEvent(new CustomEvent("educore:notifications-read-all"));
                 await loadLatestNotifications();
             } catch (_err) {
                 // Toast shown by apiFetch
@@ -680,6 +685,10 @@
         escapeHtml,
         avatarHtml,
         hueOf,
-        initialsOf
+        initialsOf,
+        notificationIcon,
+        resolveNotificationLink,
+        formatRelativeTime,
+        refreshUnreadCount
     };
 })(window);

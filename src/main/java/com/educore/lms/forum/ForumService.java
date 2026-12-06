@@ -15,6 +15,7 @@ import com.educore.lms.user.User;
 import com.educore.lms.user.UserRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ForumService {
 
+    static final int MAX_SEARCH_LENGTH = 100;
+
     private final ForumThreadRepository threadRepository;
     private final ForumPostRepository postRepository;
     private final CourseRepository courseRepository;
@@ -44,6 +47,7 @@ public class ForumService {
     public Page<ThreadSummaryResponse> getCourseThreads(
             Long courseId,
             boolean unresolvedOnly,
+            String search,
             Pageable pageable,
             String currentUserEmail
     ) {
@@ -56,9 +60,19 @@ public class ForumService {
                 pageable.getPageSize(),
                 Sort.by(Sort.Direction.DESC, "lastActivityAt")
         );
-        Page<ForumThread> threads = unresolvedOnly
-                ? threadRepository.findByCourseIdAndResolvedFalse(courseId, byActivity)
-                : threadRepository.findByCourseId(courseId, byActivity);
+        String term = search == null ? "" : search.strip();
+        if (term.length() > MAX_SEARCH_LENGTH) {
+            throw new BadRequestException("Search text must be at most " + MAX_SEARCH_LENGTH + " characters");
+        }
+
+        Page<ForumThread> threads;
+        if (!term.isEmpty()) {
+            threads = threadRepository.searchByCourse(courseId, unresolvedOnly, toLikePattern(term), byActivity);
+        } else if (unresolvedOnly) {
+            threads = threadRepository.findByCourseIdAndResolvedFalse(courseId, byActivity);
+        } else {
+            threads = threadRepository.findByCourseId(courseId, byActivity);
+        }
         return threads.map(forumMapper::toSummary);
     }
 
@@ -213,6 +227,18 @@ public class ForumService {
     private void clearAcceptedAnswer(ForumThread thread) {
         thread.getPosts().forEach(p -> p.setAcceptedAnswer(false));
         thread.setResolved(false);
+    }
+
+    /**
+     * Lower-cases the term and escapes LIKE wildcards with {@code !} (the escape character used by
+     * {@link ForumThreadRepository#searchByCourse}), so "%" and "_" in user input match literally.
+     */
+    static String toLikePattern(String term) {
+        String escaped = term.toLowerCase(Locale.ROOT)
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+        return "%" + escaped + "%";
     }
 
     private void verifyForumAccess(Course course, User user) {

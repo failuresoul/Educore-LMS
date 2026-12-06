@@ -292,6 +292,91 @@ class NoticeControllerIT {
                 .andExpect(jsonPath("$.count").value(1));
     }
 
+    @Test
+    @WithMockUser(username = "notice.teacher@test.educore.local", roles = "TEACHER")
+    void getArchivedNotices_asTeacher_returns200WithOwnCourseExpiredNewestFirst() throws Exception {
+        Instant now = Instant.now();
+
+        User otherTeacher = userRepository.findByEmail("notice.other.teacher@test.educore.local")
+                .orElseGet(() -> userRepository.save(User.builder()
+                        .fullName("Other Notice Teacher")
+                        .email("notice.other.teacher@test.educore.local")
+                        .password(passwordEncoder.encode("Password123"))
+                        .roles(Set.of(roleRepository.findByName(RoleName.TEACHER).orElseThrow()))
+                        .build()));
+
+        Course otherCourse = courseRepository.findByCodeIgnoreCase("NOTICE202")
+                .orElseGet(() -> courseRepository.save(Course.builder()
+                        .code("NOTICE202")
+                        .title("Other Course")
+                        .credit(3.0)
+                        .published(true)
+                        .teacher(otherTeacher)
+                        .build()));
+
+        noticeRepository.save(Notice.builder()
+                .title("Older Expired Own")
+                .content("Body 1")
+                .course(course)
+                .author(teacher)
+                .pinned(true)
+                .priority(NoticePriority.NORMAL)
+                .publishedAt(now.minus(5, ChronoUnit.DAYS))
+                .expiresAt(now.minus(2, ChronoUnit.DAYS))
+                .build());
+
+        noticeRepository.save(Notice.builder()
+                .title("Newer Expired Own")
+                .content("Body 2")
+                .course(course)
+                .author(teacher)
+                .pinned(false)
+                .priority(NoticePriority.IMPORTANT)
+                .publishedAt(now.minus(1, ChronoUnit.DAYS))
+                .expiresAt(now.minus(1, ChronoUnit.HOURS))
+                .build());
+
+        noticeRepository.save(Notice.builder()
+                .title("Active Own Notice")
+                .content("Body 3")
+                .course(course)
+                .author(teacher)
+                .publishedAt(now.minus(2, ChronoUnit.HOURS))
+                .expiresAt(now.plus(2, ChronoUnit.DAYS))
+                .build());
+
+        noticeRepository.save(Notice.builder()
+                .title("Other Teacher Expired")
+                .content("Body 4")
+                .course(otherCourse)
+                .author(otherTeacher)
+                .publishedAt(now.minus(1, ChronoUnit.HOURS))
+                .expiresAt(now.minus(10, ChronoUnit.MINUTES))
+                .build());
+
+        noticeRepository.save(Notice.builder()
+                .title("Global Expired")
+                .content("Body 5")
+                .course(null)
+                .author(admin)
+                .publishedAt(now.minus(1, ChronoUnit.HOURS))
+                .expiresAt(now.minus(10, ChronoUnit.MINUTES))
+                .build());
+
+        mockMvc.perform(get("/api/notices/archived"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].title").value("Newer Expired Own"))
+                .andExpect(jsonPath("$[1].title").value("Older Expired Own"));
+    }
+
+    @Test
+    @WithMockUser(username = "notice.student@test.educore.local", roles = "STUDENT")
+    void getArchivedNotices_asStudent_returns403() throws Exception {
+        mockMvc.perform(get("/api/notices/archived"))
+                .andExpect(status().isForbidden());
+    }
+
     private String loginAndGetToken(String email) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

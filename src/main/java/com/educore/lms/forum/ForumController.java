@@ -32,11 +32,12 @@ public class ForumController {
     public ResponseEntity<Page<ThreadSummaryResponse>> getCourseThreads(
             @PathVariable Long courseId,
             @RequestParam(defaultValue = "false") boolean unresolved,
+            @RequestParam(required = false) String search,
             @PageableDefault(size = 20) Pageable pageable,
             Authentication authentication
     ) {
         return ResponseEntity.ok(
-                forumService.getCourseThreads(courseId, unresolved, pageable, authentication.getName()));
+                forumService.getCourseThreads(courseId, unresolved, search, pageable, authentication.getName()));
     }
 
     @PostMapping("/courses/{courseId:[0-9]+}/threads")

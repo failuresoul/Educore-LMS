@@ -31,6 +31,12 @@ public class NoticeController {
         return ResponseEntity.ok(noticeService.getMyNotices(authentication.getName()));
     }
 
+    @GetMapping("/notices/archived")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    public ResponseEntity<List<NoticeResponse>> getArchivedNotices(Authentication authentication) {
+        return ResponseEntity.ok(noticeService.getArchivedNotices(authentication.getName()));
+    }
+
     @GetMapping("/courses/{courseId:[0-9]+}/notices")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<NoticeResponse>> getCourseNotices(
