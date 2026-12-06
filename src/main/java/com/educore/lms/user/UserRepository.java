@@ -31,4 +31,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("searchPattern") String searchPattern,
             Pageable pageable
     );
+
+    java.util.List<User> findByEmailEndingWithIgnoreCase(String suffix);
 }

@@ -33,4 +33,6 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
             + "WHERE e.student.id = :studentId AND e.status = com.educore.lms.enrollment.EnrollmentStatus.ACTIVE "
             + "ORDER BY c.createdAt DESC")
     List<Course> findEnrolledCoursesByStudentId(@Param("studentId") Long studentId);
+
+    List<Course> findByTeacherId(Long teacherId);
 }

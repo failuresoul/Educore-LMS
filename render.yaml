@@ -32,5 +32,9 @@ services:
         sync: false
       - key: FILE_STORAGE_TYPE
         value: cloudinary
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: DEMO_PASSWORD
+        value: "12345678"
       - key: CLOUDINARY_URL
         sync: false

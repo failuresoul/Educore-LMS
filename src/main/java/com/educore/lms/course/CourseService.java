@@ -29,6 +29,7 @@ public class CourseService {
     private final EnrollmentRepository enrollmentRepository;
     private final UserRepository userRepository;
     private final CourseMapper courseMapper;
+    private final CourseContentCleaner courseContentCleaner;
 
     @Transactional(readOnly = true)
     public Page<CourseResponse> getPublishedCourses(String search, Pageable pageable) {
@@ -121,7 +122,7 @@ public class CourseService {
         User currentUser = getUserByEmail(currentUserEmail);
         verifyCourseOwnerOrAdmin(course, currentUser, "delete");
 
-        courseRepository.delete(course);
+        courseContentCleaner.deleteCourse(course);
     }
 
     @Transactional

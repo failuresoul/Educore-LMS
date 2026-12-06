@@ -42,4 +42,8 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
             ORDER BY n.pinned DESC, n.publishedAt DESC
             """)
     List<Notice> findActiveByCourseId(@Param("courseId") Long courseId, @Param("now") Instant now);
+
+    List<Notice> findByCourseId(Long courseId);
+
+    List<Notice> findByAuthorId(Long authorId);
 }
