@@ -14,6 +14,8 @@
     const courseSelect = document.getElementById("courseSelect");
     const newThreadBtn = document.getElementById("newThreadBtn");
     const unresolvedOnlyInput = document.getElementById("unresolvedOnlyInput");
+    const searchForm = document.getElementById("threadSearchForm");
+    const searchInput = document.getElementById("threadSearchInput");
     const threadList = document.getElementById("threadList");
     const threadCount = document.getElementById("threadCount");
     const pagination = document.getElementById("threadPagination");
@@ -23,10 +25,55 @@
     const threadTitleInput = document.getElementById("threadTitleInput");
     const threadBodyInput = document.getElementById("threadBodyInput");
 
+    const SEARCH_DEBOUNCE_MS = 300;
+
     let selectedCourseId = null;
     let currentPage = 0;
+    let latestRequest = 0;
+    let searchTimer = null;
 
-    unresolvedOnlyInput.checked = new URLSearchParams(window.location.search).get("unresolved") === "true";
+    const initialParams = new URLSearchParams(window.location.search);
+    unresolvedOnlyInput.checked = initialParams.get("unresolved") === "true";
+    searchInput.value = initialParams.get("search") || "";
+
+    function searchTerm() {
+        return searchInput.value.trim();
+    }
+
+    /** Keeps the filters in the URL so a reload or shared link shows the same list. */
+    function syncUrl() {
+        const url = new URL(window.location.href);
+        if (unresolvedOnlyInput.checked) {
+            url.searchParams.set("unresolved", "true");
+        } else {
+            url.searchParams.delete("unresolved");
+        }
+        if (searchTerm()) {
+            url.searchParams.set("search", searchTerm());
+        } else {
+            url.searchParams.delete("search");
+        }
+        window.history.replaceState({}, "", url);
+    }
+
+    /** Escapes the title and wraps case-insensitive matches of the search term in <mark>. */
+    function highlight(text, term) {
+        const value = String(text ?? "");
+        if (!term) {
+            return esc(value);
+        }
+        const lower = value.toLowerCase();
+        const needle = term.toLowerCase();
+        let html = "";
+        let from = 0;
+        let at = lower.indexOf(needle);
+        while (at !== -1) {
+            html += esc(value.slice(from, at)) + `<mark class="search-hit">${esc(value.slice(at, at + needle.length))}</mark>`;
+            from = at + needle.length;
+            at = lower.indexOf(needle, from);
+        }
+        return html + esc(value.slice(from));
+    }
 
     function timeAgo(iso) {
         if (!iso) {
@@ -62,7 +109,7 @@
         return badges.join(" ");
     }
 
-    function renderThreadRow(t) {
+    function renderThreadRow(t, term) {
         const icon = t.type === "QUESTION" ? "bi-question-circle" : "bi-chat-dots";
         return `
             <a href="/thread.html?id=${t.id}" class="list-group-item list-group-item-action thread-row py-3">
@@ -70,7 +117,7 @@
                     <i class="bi ${icon} fs-4 text-primary"></i>
                     <div class="flex-grow-1" style="min-width: 0;">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                            <span class="fw-semibold">${esc(t.title)}</span>
+                            <span class="fw-semibold">${highlight(t.title, term)}</span>
                             ${threadBadges(t)}
                         </div>
                         <div class="small text-muted">
@@ -110,21 +157,41 @@
         }
         threadList.innerHTML = `<div class="list-group-item p-4 text-center text-muted">Loading threads...</div>`;
         const unresolved = unresolvedOnlyInput.checked;
+        const term = searchTerm();
+        const params = new URLSearchParams({ page: String(currentPage), size: String(PAGE_SIZE), unresolved: String(unresolved) });
+        if (term) {
+            params.set("search", term);
+        }
+        // Typing fires several requests; only the newest one may update the list.
+        const requestId = ++latestRequest;
         try {
-            const page = await api.apiFetch(
-                `/api/courses/${selectedCourseId}/threads?page=${currentPage}&size=${PAGE_SIZE}&unresolved=${unresolved}`);
+            const page = await api.apiFetch(`/api/courses/${selectedCourseId}/threads?${params}`);
+            if (requestId !== latestRequest) {
+                return;
+            }
             const threads = (page && page.content) || [];
             const totalPages = page.totalPages ?? (page.page && page.page.totalPages) ?? 1;
             const totalElements = page.totalElements ?? (page.page && page.page.totalElements) ?? threads.length;
 
-            threadCount.textContent = `${totalElements} thread${totalElements === 1 ? "" : "s"}`;
+            threadCount.textContent = `${totalElements} thread${totalElements === 1 ? "" : "s"}${term ? " found" : ""}`;
+            let emptyMessage;
+            if (term) {
+                emptyMessage = `No ${unresolved ? "unresolved " : ""}threads match &ldquo;${esc(term)}&rdquo;.
+                    <div class="mt-2"><button type="button" class="btn btn-outline-secondary btn-sm" id="clearSearchBtn">
+                        <i class="bi bi-x-lg me-1"></i>Clear search</button></div>`;
+            } else {
+                emptyMessage = unresolved
+                    ? "No unresolved questions. Nice!"
+                    : "No threads yet. Start the conversation with <strong>New Thread</strong>.";
+            }
             threadList.innerHTML = threads.length
-                ? threads.map(renderThreadRow).join("")
-                : `<div class="list-group-item p-4 text-center text-muted">
-                       ${unresolved ? "No unresolved questions. Nice!" : "No threads yet. Start the conversation with <strong>New Thread</strong>."}
-                   </div>`;
+                ? threads.map((t) => renderThreadRow(t, term)).join("")
+                : `<div class="list-group-item p-4 text-center text-muted">${emptyMessage}</div>`;
             renderPagination(totalPages);
         } catch (err) {
+            if (requestId !== latestRequest) {
+                return;
+            }
             threadCount.textContent = "";
             pagination.innerHTML = "";
             threadList.innerHTML = `<div class="list-group-item p-4 text-center text-danger">${esc(err.status === 403
@@ -135,14 +202,42 @@
 
     unresolvedOnlyInput.addEventListener("change", () => {
         currentPage = 0;
-        const url = new URL(window.location.href);
-        if (unresolvedOnlyInput.checked) {
-            url.searchParams.set("unresolved", "true");
-        } else {
-            url.searchParams.delete("unresolved");
-        }
-        window.history.replaceState({}, "", url);
+        syncUrl();
         loadThreads();
+    });
+
+    function runSearch() {
+        clearTimeout(searchTimer);
+        currentPage = 0;
+        syncUrl();
+        loadThreads();
+    }
+
+    // Search as you type (debounced); Enter searches immediately; Escape clears.
+    searchInput.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(runSearch, SEARCH_DEBOUNCE_MS);
+    });
+
+    searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && searchInput.value) {
+            e.preventDefault();
+            searchInput.value = "";
+            runSearch();
+        }
+    });
+
+    searchForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        runSearch();
+    });
+
+    threadList.addEventListener("click", (e) => {
+        if (e.target.closest("#clearSearchBtn")) {
+            searchInput.value = "";
+            runSearch();
+            searchInput.focus();
+        }
     });
 
     pagination.addEventListener("click", (e) => {

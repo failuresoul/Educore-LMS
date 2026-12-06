@@ -1198,6 +1198,24 @@ body.app-shell > main {
     color: var(--educore-primary);
 }
 
+.input-icon > .form-control-sm {
+    height: 36px;
+    padding-left: 2.2rem;
+}
+
+.input-icon > i:has(+ .form-control-sm) {
+    left: 0.8rem;
+    font-size: 0.85rem;
+}
+
+/* Search matches highlighted in result lists */
+mark.search-hit {
+    padding: 0 0.1em;
+    border-radius: 0.2rem;
+    color: inherit;
+    background-color: #fef08a;
+}
+
 .password-toggle {
     position: absolute;
     right: 0.35rem;
