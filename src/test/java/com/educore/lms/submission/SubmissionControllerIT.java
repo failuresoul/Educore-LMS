@@ -250,4 +250,30 @@ class SubmissionControllerIT {
                         .file(file))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @WithMockUser(username = STUDENT_EMAIL, roles = "STUDENT")
+    void downloadSubmission_asSubmittingStudentReturns200AndOtherStudentReturns403() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "my-work.pdf",
+                "application/pdf",
+                "Student work content".getBytes(StandardCharsets.UTF_8)
+        );
+
+        MvcResult result = mockMvc.perform(multipart("/api/assignments/{id}/submissions", assignment.getId())
+                        .file(file))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        Long submissionId = objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(get("/api/submissions/{id}/download", submissionId))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("my-work.pdf")));
+
+        mockMvc.perform(get("/api/submissions/{id}/download", submissionId)
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(OTHER_STUDENT_EMAIL).roles("STUDENT")))
+                .andExpect(status().isForbidden());
+    }
 }
