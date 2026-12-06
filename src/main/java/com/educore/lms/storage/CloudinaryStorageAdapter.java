@@ -3,9 +3,11 @@ package com.educore.lms.storage;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import com.educore.lms.common.exception.FileStorageException;
+import com.educore.lms.common.exception.ResourceNotFoundException;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.core.io.Resource;
@@ -16,6 +18,8 @@ import org.springframework.web.multipart.MultipartFile;
  * Design Pattern: Adapter - converts the Cloudinary Java SDK (Uploader and Url APIs) to our StorageService interface.
  */
 public class CloudinaryStorageAdapter implements StorageService {
+
+    private static final List<String> DELIVERY_TYPES = List.of("image", "raw", "video");
 
     private final Cloudinary cloudinary;
 
@@ -67,14 +71,26 @@ public class CloudinaryStorageAdapter implements StorageService {
         }
     }
 
+    /**
+     * Uploads use resource_type "auto", so Cloudinary files the asset as image, video or raw depending on
+     * its content (PDF and images are "image", DOCX/ZIP/TXT are "raw", MP4 is "video"). The storage key does
+     * not record which one was chosen, so try each delivery type until the asset is found.
+     */
     @Override
     public Resource load(String storageKey) {
-        String url = publicUrl(storageKey);
-        try {
-            return new UrlResource(url);
-        } catch (MalformedURLException ex) {
-            throw new FileStorageException("Invalid Cloudinary URL for storage key: " + storageKey, ex);
+        String normalizedKey = StorageValidationUtils.validateStorageKey(storageKey);
+        for (String resourceType : DELIVERY_TYPES) {
+            String url = cloudinary.url().secure(true).resourceType(resourceType).generate(normalizedKey);
+            try {
+                UrlResource resource = new UrlResource(url);
+                if (resource.exists()) {
+                    return resource;
+                }
+            } catch (MalformedURLException ex) {
+                throw new FileStorageException("Invalid Cloudinary URL for storage key: " + storageKey, ex);
+            }
         }
+        throw new ResourceNotFoundException("File not found in Cloudinary for storage key: " + storageKey);
     }
 
     @Override

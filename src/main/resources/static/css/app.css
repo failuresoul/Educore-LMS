@@ -1036,6 +1036,18 @@ body.app-shell > main {
     color: inherit;
 }
 
+/* Teacher's file attached to an assignment */
+.assignment-attachment {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 560px;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--educore-border);
+    border-radius: var(--educore-radius-sm);
+    background-color: #f8fafc;
+}
+
 /* ------------------------------------------------------------ auth pages */
 
 .auth-split {

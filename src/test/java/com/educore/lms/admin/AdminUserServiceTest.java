@@ -117,7 +117,8 @@ class AdminUserServiceTest {
         when(userRepository.findById(15L)).thenReturn(Optional.of(user));
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        UserResponse response = adminUserService.updateUserStatus(15L, new UpdateUserStatusRequest(false));
+        UserResponse response = adminUserService.updateUserStatus(
+                15L, new UpdateUserStatusRequest(false), "admin@educore.edu");
 
         assertThat(response.enabled()).isFalse();
         assertThat(user.isEnabled()).isFalse();
@@ -146,7 +147,8 @@ class AdminUserServiceTest {
 
         UserResponse response = adminUserService.updateUserRoles(
                 22L,
-                new UpdateUserRolesRequest(Set.of(RoleName.TEACHER, RoleName.ADMIN))
+                new UpdateUserRolesRequest(Set.of(RoleName.TEACHER, RoleName.ADMIN)),
+                "admin@educore.edu"
         );
 
         assertThat(response.roles()).containsExactly("ADMIN", "TEACHER");
@@ -172,5 +174,43 @@ class AdminUserServiceTest {
                 .hasMessageContaining("own account");
 
         verify(userRepository, never()).delete(any(User.class));
+    }
+
+    @Test
+    void updateUserStatus_actingAdminDisablesSelf_throwsBadRequestException() {
+        User admin = selfAdmin();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> adminUserService.updateUserStatus(
+                1L, new UpdateUserStatusRequest(false), "admin@educore.edu"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("cannot disable their own account");
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void updateUserRoles_actingAdminRemovesOwnAdminRole_throwsBadRequestException() {
+        User admin = selfAdmin();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> adminUserService.updateUserRoles(
+                1L, new UpdateUserRolesRequest(Set.of(RoleName.TEACHER)), "admin@educore.edu"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("cannot remove their own ADMIN role");
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    private User selfAdmin() {
+        User admin = User.builder()
+                .fullName("System Admin")
+                .email("admin@educore.edu")
+                .password("encoded")
+                .enabled(true)
+                .roles(new HashSet<>(Set.of(Role.builder().name(RoleName.ADMIN).build())))
+                .build();
+        admin.setId(1L);
+        return admin;
     }
 }

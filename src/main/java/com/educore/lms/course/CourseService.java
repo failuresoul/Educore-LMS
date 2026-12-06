@@ -65,7 +65,10 @@ public class CourseService {
         boolean isStudent = hasRole(user, RoleName.STUDENT);
 
         List<Course> courses;
-        if (isTeacher) {
+        if (isAdmin(user)) {
+            // Admins oversee the whole platform, including teachers' unpublished drafts
+            courses = courseRepository.findAllByOrderByCreatedAtDesc();
+        } else if (isTeacher) {
             courses = courseRepository.findByTeacherIdOrderByCreatedAtDesc(user.getId());
         } else if (isStudent) {
             courses = courseRepository.findEnrolledCoursesByStudentId(user.getId());

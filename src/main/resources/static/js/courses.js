@@ -41,7 +41,10 @@
     let enrolledCourseIds = new Set();
     let myCoursesCache = [];
 
-    if (canManageCourses) {
+    if (isAdmin) {
+        openCreateBtn.classList.remove("d-none");
+        myCoursesHeading.textContent = "All Courses (including drafts)";
+    } else if (canManageCourses) {
         openCreateBtn.classList.remove("d-none");
         myCoursesHeading.textContent = "My Teaching Courses";
     } else if (isStudent) {
@@ -155,6 +158,7 @@
                                 <a href="/course-detail.html?id=${course.id}" class="course-title-link">${EduCoreApi.escapeHtml(course.title)}</a>
                             </h6>
                             <p class="small text-muted mb-3 line-clamp-2">${EduCoreApi.escapeHtml(course.description || "No description")}</p>
+                            ${isAdmin ? `<div class="small text-muted mb-2"><i class="bi bi-person-video3 me-1"></i>${EduCoreApi.escapeHtml(course.teacherName || "No teacher")}</div>` : ""}
                             <div class="d-flex flex-wrap gap-3 small text-muted">
                                 <span><i class="bi bi-award me-1"></i>${course.credit} credits</span>
                                 <span><i class="bi bi-collection me-1"></i>${course.moduleCount} modules</span>

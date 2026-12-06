@@ -54,4 +54,10 @@ public class Assignment extends BaseEntity {
 
     @Column(name = "storage_key")
     private String storageKey;
+
+    @Column(name = "attachment_file_name")
+    private String attachmentFileName;
+
+    @Column(name = "attachment_content_type")
+    private String attachmentContentType;
 }

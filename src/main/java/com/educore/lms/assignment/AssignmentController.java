@@ -2,8 +2,13 @@ package com.educore.lms.assignment;
 
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -43,6 +48,29 @@ public class AssignmentController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(assignmentService.getById(id, authentication.getName()));
+    }
+
+    @GetMapping("/assignments/{id:[0-9]+}/attachment")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Resource> downloadAttachment(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        AssignmentAttachment attachment = assignmentService.downloadAttachment(id, authentication.getName());
+        MediaType mediaType;
+        try {
+            mediaType = MediaType.parseMediaType(attachment.contentType());
+        } catch (InvalidMediaTypeException ex) {
+            mediaType = MediaType.APPLICATION_OCTET_STREAM;
+        }
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(attachment.filename(), StandardCharsets.UTF_8)
+                .build();
+
+        return ResponseEntity.ok()
+                .contentType(mediaType)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(attachment.resource());
     }
 
     @PostMapping(value = "/courses/{courseId}/assignments", consumes = MediaType.APPLICATION_JSON_VALUE)

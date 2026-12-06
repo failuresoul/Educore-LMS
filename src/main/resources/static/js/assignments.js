@@ -31,6 +31,7 @@
     const penaltyInput = document.getElementById("assignmentPenaltyInput");
     const allowLateInput = document.getElementById("assignmentAllowLateInput");
     const fileInput = document.getElementById("assignmentFileInput");
+    const currentFileHint = document.getElementById("assignmentCurrentFile");
 
     let assignmentsCache = [];
 
@@ -44,7 +45,36 @@
         assignmentForm.reset();
         maxMarksInput.value = "100";
         penaltyInput.value = "0";
+        currentFileHint.classList.add("d-none");
+        currentFileHint.textContent = "";
     });
+
+    /** Value for an <input type="datetime-local">, in the browser's own time zone (not UTC). */
+    function toLocalInputValue(isoDate) {
+        const d = new Date(isoDate);
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function attachmentBlock(a) {
+        if (!a.attachmentUrl) {
+            return "";
+        }
+        const name = a.attachmentFileName || "Assignment file";
+        return `
+            <div class="assignment-attachment mt-2">
+                <span class="icon-chip icon-chip-sm chip-sky"><i class="bi bi-paperclip"></i></span>
+                <span class="flex-grow-1 min-w-0">
+                    <span class="d-block small text-muted">Attached by teacher</span>
+                    <span class="d-block fw-semibold text-truncate">${EduCoreApi.escapeHtml(name)}</span>
+                </span>
+                <button type="button" class="btn btn-outline-primary btn-sm text-nowrap" data-action="download-attachment"
+                        data-id="${a.id}" data-filename="${EduCoreApi.escapeHtml(name)}">
+                    <i class="bi bi-download me-1"></i>Download
+                </button>
+            </div>
+        `;
+    }
 
     courseSelect.addEventListener("change", () => {
         selectedCourseId = courseSelect.value ? Number(courseSelect.value) : null;
@@ -204,7 +234,20 @@
                         </div>
                     ` : "";
 
-                    studentBlock = `
+                    // Mirror the server rules so students are not offered an upload that will be rejected
+                    const pastDue = new Date(a.dueAt).getTime() <= Date.now();
+                    let lockReason = null;
+                    if (sub && sub.status !== "SUBMITTED") {
+                        lockReason = "This submission has been graded, so it can no longer be changed.";
+                    } else if (sub && pastDue) {
+                        lockReason = "The deadline has passed, so resubmission is closed.";
+                    } else if (pastDue && !a.allowLateSubmission) {
+                        lockReason = "Submissions are closed for this assignment.";
+                    }
+                    studentBlock = lockReason ? `
+                        ${subSummary}
+                        <div class="small text-muted mt-2"><i class="bi bi-lock me-1"></i>${lockReason}</div>
+                    ` : `
                         ${subSummary}
                         <form class="submit-assignment-form row g-2 align-items-center mt-2" data-assignment-id="${a.id}">
                             <div class="col-sm-8 col-md-6">
@@ -227,13 +270,14 @@
                                     ${formatCountdown(a.dueAt)}
                                     ${lateBadge}
                                 </div>
-                                <p class="text-muted mb-2">${EduCoreApi.escapeHtml(a.instructions || "No instructions provided.")}</p>
+                                <p class="text-muted mb-2" style="white-space: pre-line;">${EduCoreApi.escapeHtml(a.instructions || "No instructions provided.")}</p>
                                 <div class="small text-muted">
                                     Due: <strong>${new Date(a.dueAt).toLocaleString()}</strong>
                                     &bull; Max Marks: <strong>${a.maxMarks}</strong>
                                 </div>
                             </div>
                         </div>
+                        ${attachmentBlock(a)}
                         ${teacherActions}
                         ${studentBlock}
                     </div>
@@ -273,7 +317,14 @@
         const id = Number(btn.dataset.id);
 
         try {
-            if (action === "publish") {
+            if (action === "download-attachment") {
+                btn.disabled = true;
+                try {
+                    await EduCoreApi.downloadFile(`/api/assignments/${id}/attachment`, btn.dataset.filename);
+                } finally {
+                    btn.disabled = false;
+                }
+            } else if (action === "publish") {
                 await EduCoreApi.apiFetch(`/api/assignments/${id}/publish`, { method: "PATCH" });
                 EduCoreApi.showToast("Assignment published and students notified.", "success");
                 await loadAssignments();
@@ -293,8 +344,15 @@
                 assignmentIdInput.value = String(a.id);
                 titleInput.value = a.title;
                 instructionsInput.value = a.instructions || "";
-                const localIso = new Date(a.dueAt).toISOString().slice(0, 16);
-                dueAtInput.value = localIso;
+                dueAtInput.value = toLocalInputValue(a.dueAt);
+                fileInput.value = "";
+                if (a.attachmentUrl) {
+                    currentFileHint.innerHTML = `<i class="bi bi-paperclip me-1"></i>Current file: <strong>${EduCoreApi.escapeHtml(a.attachmentFileName || "attachment")}</strong>. Choose a new file only to replace it.`;
+                    currentFileHint.classList.remove("d-none");
+                } else {
+                    currentFileHint.classList.add("d-none");
+                    currentFileHint.textContent = "";
+                }
                 maxMarksInput.value = String(a.maxMarks);
                 penaltyInput.value = String(a.latePenaltyPercent || 0);
                 allowLateInput.checked = Boolean(a.allowLateSubmission);
