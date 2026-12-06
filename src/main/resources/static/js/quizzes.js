@@ -13,7 +13,9 @@
 
     const user = api.getStoredUser();
     const isStudent = api.hasRole(user, "STUDENT");
-    const canManage = api.hasRole(user, "TEACHER") || api.hasRole(user, "ADMIN");
+    const isAdmin = api.hasRole(user, "ADMIN");
+    const isTeacher = api.hasRole(user, "TEACHER");
+    const canManage = isTeacher || isAdmin;
 
     const courseSelect = document.getElementById("courseSelect");
     const quizList = document.getElementById("quizList");
@@ -178,6 +180,10 @@
             ? `<button type="button" class="btn btn-outline-warning btn-sm" data-action="unpublish" data-id="${quiz.id}"><i class="bi bi-eye-slash me-1"></i>Unpublish</button>`
             : `<button type="button" class="btn btn-success btn-sm" data-action="publish" data-id="${quiz.id}" ${questions.length ? "" : "disabled title=\"Add a question first\""}><i class="bi bi-send me-1"></i>Publish</button>`;
 
+        const exportBtn = canExportResults()
+            ? `<button type="button" class="btn btn-outline-primary btn-sm" data-action="export-results" data-id="${quiz.id}"><i class="bi bi-download me-1"></i>Export results</button>`
+            : "";
+
         return `
             <div class="panel-card p-3 p-md-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
@@ -193,6 +199,7 @@
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         ${publishBtn}
+                        ${exportBtn}
                         <button type="button" class="btn btn-outline-secondary btn-sm" data-action="edit-quiz" data-id="${quiz.id}"><i class="bi bi-pencil me-1"></i>Edit</button>
                         <button type="button" class="btn btn-outline-danger btn-sm" data-action="delete-quiz" data-id="${quiz.id}"><i class="bi bi-trash me-1"></i>Delete</button>
                     </div>
@@ -418,6 +425,74 @@
         }
     });
 
+    // --------------------------------------------------------- export results
+
+    function canExportResults() {
+        if (isAdmin) {
+            return true;
+        }
+        if (!isTeacher) {
+            return false;
+        }
+        const course = EduCoreCourses.findCourse(selectedCourseId);
+        return Boolean(course && user && course.teacherId === user.id);
+    }
+
+    function csvCell(value) {
+        const str = value === null || value === undefined ? "" : String(value);
+        if (/[",\r\n]/.test(str)) {
+            return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+    }
+
+    function buildCsvFilename(quizTitle) {
+        const safeTitle = (quizTitle || "quiz").trim().replace(/[\\/:*?"<>|]/g, "_") || "quiz";
+        return `${safeTitle}-results.csv`;
+    }
+
+    async function exportQuizResults(quiz, btn) {
+        if (!quiz) {
+            return;
+        }
+        btn.disabled = true;
+        try {
+            const attempts = (await api.apiFetch(`/api/quizzes/${quiz.id}/attempts`)) || [];
+            if (!attempts.length) {
+                api.showToast("No attempts yet", "info");
+                return;
+            }
+
+            const header = ["Student name", "Student email", "Attempt number", "Score", "Max score", "Submitted at"];
+            const rows = attempts.map((a) => [
+                a.studentName ?? "",
+                a.studentEmail ?? "",
+                a.attemptNumber ?? "",
+                a.score ?? "",
+                a.totalMarks ?? quiz.totalMarks ?? "",
+                a.submittedAt ?? ""
+            ]);
+
+            const csv = [header, ...rows]
+                .map((row) => row.map(csvCell).join(","))
+                .join("\r\n");
+
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = buildCsvFilename(quiz.title);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        } catch (_err) {
+            // Toast shown by apiFetch
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
     // --------------------------------------------------------------- actions
 
     quizList.addEventListener("click", async (e) => {
@@ -459,6 +534,8 @@
                 await api.apiFetch(`/api/quizzes/${id}/publish?published=${publish}`, { method: "PATCH" });
                 api.showToast(publish ? "Quiz published and students notified." : "Quiz unpublished.", "success");
                 await loadQuizzes();
+            } else if (action === "export-results") {
+                await exportQuizResults(quiz, btn);
             }
         } catch (_err) {
             btn.disabled = false;
