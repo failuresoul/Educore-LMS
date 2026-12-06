@@ -14,6 +14,7 @@ public record AssignmentResponse(
         double latePenaltyPercent,
         boolean published,
         String attachmentUrl,
+        String attachmentFileName,
         Instant createdAt,
         Instant updatedAt
 ) {

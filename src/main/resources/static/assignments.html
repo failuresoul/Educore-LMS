@@ -83,8 +83,11 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <label for="assignmentFileInput" class="form-label small mb-1">Optional Attachment</label>
-                            <input type="file" id="assignmentFileInput" class="form-control form-control-sm">
+                            <label for="assignmentFileInput" class="form-label small mb-1">Attachment (optional)</label>
+                            <input type="file" id="assignmentFileInput" class="form-control form-control-sm"
+                                   accept=".pdf,.docx,.pptx,.xlsx,.zip,.png,.jpg,.mp4,.txt" aria-describedby="assignmentFileHelp">
+                            <div id="assignmentFileHelp" class="form-text">PDF, DOCX, PPTX, XLSX, ZIP, PNG, JPG, MP4 or TXT, up to 20 MB. Students can download it once the assignment is published.</div>
+                            <div id="assignmentCurrentFile" class="form-text d-none"></div>
                         </div>
                     </div>
                 </div>

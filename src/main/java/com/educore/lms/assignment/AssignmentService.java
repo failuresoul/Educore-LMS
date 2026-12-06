@@ -22,6 +22,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -90,13 +91,10 @@ public class AssignmentService {
 
         validateRequest(request, true);
 
-        String storageKey = null;
+        Assignment assignment = assignmentMapper.toEntity(request, course);
         if (attachment != null && !attachment.isEmpty()) {
-            StoredFile stored = storageService.store(attachment, "assignments/course-" + courseId);
-            storageKey = stored.storageKey();
+            applyAttachment(assignment, storageService.store(attachment, "assignments/course-" + courseId));
         }
-
-        Assignment assignment = assignmentMapper.toEntity(request, course, storageKey);
         Assignment saved = assignmentRepository.save(assignment);
         return assignmentMapper.toResponse(saved);
     }
@@ -119,13 +117,39 @@ public class AssignmentService {
             if (StringUtils.hasText(assignment.getStorageKey())) {
                 storageService.delete(assignment.getStorageKey());
             }
-            StoredFile stored = storageService.store(
-                    attachment, "assignments/course-" + assignment.getCourse().getId());
-            assignment.setStorageKey(stored.storageKey());
+            applyAttachment(assignment, storageService.store(
+                    attachment, "assignments/course-" + assignment.getCourse().getId()));
         }
 
         Assignment saved = assignmentRepository.save(assignment);
         return assignmentMapper.toResponse(saved);
+    }
+
+    /**
+     * Streams the teacher's attachment. Same access rules as viewing the assignment:
+     * admin or course owner always, enrolled students only once it is published.
+     */
+    @Transactional(readOnly = true)
+    public AssignmentAttachment downloadAttachment(Long id, String currentUserEmail) {
+        Assignment assignment = findAssignmentById(id);
+        User currentUser = findUserByEmail(currentUserEmail);
+        Course course = assignment.getCourse();
+
+        if (!isAdminOrCourseOwner(course, currentUser)) {
+            verifyEnrolled(currentUser.getId(), course.getId());
+            if (!assignment.isPublished()) {
+                throw new ForbiddenOperationException("Assignment is not published yet");
+            }
+        }
+        if (!StringUtils.hasText(assignment.getStorageKey())) {
+            throw new ResourceNotFoundException("This assignment has no attached file");
+        }
+
+        Resource resource = storageService.load(assignment.getStorageKey());
+        String contentType = StringUtils.hasText(assignment.getAttachmentContentType())
+                ? assignment.getAttachmentContentType()
+                : "application/octet-stream";
+        return new AssignmentAttachment(resource, AssignmentMapper.attachmentDisplayName(assignment), contentType);
     }
 
     @Transactional
@@ -184,6 +208,12 @@ public class AssignmentService {
                 .stream()
                 .map(assignmentMapper::toResponse)
                 .toList();
+    }
+
+    private void applyAttachment(Assignment assignment, StoredFile stored) {
+        assignment.setStorageKey(stored.storageKey());
+        assignment.setAttachmentFileName(stored.originalName());
+        assignment.setAttachmentContentType(stored.contentType());
     }
 
     private void validateRequest(AssignmentRequest request, boolean requireFutureDueAt) {

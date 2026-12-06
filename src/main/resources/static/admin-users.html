@@ -50,17 +50,16 @@
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                 <tr>
-                    <th>ID</th>
-                    <th>Full Name</th>
-                    <th>Email</th>
+                    <th>User</th>
                     <th>Roles</th>
                     <th>Status</th>
+                    <th>Joined</th>
                     <th class="text-end">Actions</th>
                 </tr>
                 </thead>
                 <tbody id="usersTableBody">
                 <tr>
-                    <td colspan="6" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Loading users...</td>
+                    <td colspan="5" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>Loading users...</td>
                 </tr>
                 </tbody>
             </table>
@@ -110,6 +109,53 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary">Create User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1" aria-labelledby="editUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="editUserForm">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editUserModalLabel">Edit User</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="editUserId">
+                    <div class="mb-3">
+                        <label for="editFullName" class="form-label">Full Name</label>
+                        <input type="text" class="form-control" id="editFullName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editEmail" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="editEmail" required>
+                    </div>
+                    <fieldset>
+                        <legend class="form-label fs-6">Roles</legend>
+                        <div class="d-flex flex-wrap gap-3">
+                            <div class="form-check">
+                                <input class="form-check-input js-edit-role" type="checkbox" value="STUDENT" id="editRoleStudent">
+                                <label class="form-check-label" for="editRoleStudent">Student</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input js-edit-role" type="checkbox" value="TEACHER" id="editRoleTeacher">
+                                <label class="form-check-label" for="editRoleTeacher">Teacher</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input js-edit-role" type="checkbox" value="ADMIN" id="editRoleAdmin">
+                                <label class="form-check-label" for="editRoleAdmin">Admin</label>
+                            </div>
+                        </div>
+                        <div id="editSelfHint" class="form-text d-none">This is your own account. You cannot remove your Admin role.</div>
+                    </fieldset>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save changes</button>
                 </div>
             </form>
         </div>

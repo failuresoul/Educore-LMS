@@ -75,15 +75,22 @@ public class AdminUserService {
     }
 
     @Transactional
-    public UserResponse updateUserRoles(Long id, UpdateUserRolesRequest request) {
+    public UserResponse updateUserRoles(Long id, UpdateUserRolesRequest request, String actingAdminEmail) {
         User user = findUserOrThrow(id);
+        if (isSelf(user, actingAdminEmail)
+                && (request.roles() == null || !request.roles().contains(RoleName.ADMIN))) {
+            throw new BadRequestException("An administrator cannot remove their own ADMIN role");
+        }
         user.setRoles(resolveRoles(request.roles()));
         return userMapper.toResponse(userRepository.save(user));
     }
 
     @Transactional
-    public UserResponse updateUserStatus(Long id, UpdateUserStatusRequest request) {
+    public UserResponse updateUserStatus(Long id, UpdateUserStatusRequest request, String actingAdminEmail) {
         User user = findUserOrThrow(id);
+        if (isSelf(user, actingAdminEmail) && Boolean.FALSE.equals(request.enabled())) {
+            throw new BadRequestException("An administrator cannot disable their own account");
+        }
         user.setEnabled(request.enabled());
         return userMapper.toResponse(userRepository.save(user));
     }
@@ -91,10 +98,14 @@ public class AdminUserService {
     @Transactional
     public void deleteUser(Long id, String actingAdminEmail) {
         User user = findUserOrThrow(id);
-        if (actingAdminEmail != null && user.getEmail().equalsIgnoreCase(actingAdminEmail.trim())) {
+        if (isSelf(user, actingAdminEmail)) {
             throw new BadRequestException("An administrator cannot delete their own account");
         }
         userRepository.delete(user);
+    }
+
+    private boolean isSelf(User user, String actingAdminEmail) {
+        return actingAdminEmail != null && user.getEmail().equalsIgnoreCase(actingAdminEmail.trim());
     }
 
     private User findUserOrThrow(Long id) {

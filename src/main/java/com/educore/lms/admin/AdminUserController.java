@@ -65,18 +65,20 @@ public class AdminUserController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserResponse> updateUserRoles(
             @PathVariable Long id,
-            @Valid @RequestBody UpdateUserRolesRequest request
+            @Valid @RequestBody UpdateUserRolesRequest request,
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(adminUserService.updateUserRoles(id, request));
+        return ResponseEntity.ok(adminUserService.updateUserRoles(id, request, authentication.getName()));
     }
 
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserResponse> updateUserStatus(
             @PathVariable Long id,
-            @Valid @RequestBody UpdateUserStatusRequest request
+            @Valid @RequestBody UpdateUserStatusRequest request,
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(adminUserService.updateUserStatus(id, request));
+        return ResponseEntity.ok(adminUserService.updateUserStatus(id, request, authentication.getName()));
     }
 
     @DeleteMapping("/{id}")
