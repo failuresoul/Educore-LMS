@@ -336,6 +336,17 @@
                 } finally {
                     btn.disabled = false;
                 }
+            } else if (action === "remove-attachment") {
+                btn.disabled = true;
+                try {
+                    await EduCoreApi.apiFetch(`/api/assignments/${id}/attachment`, { method: "DELETE" });
+                    EduCoreApi.showToast("Attachment removed.", "info");
+                    currentFileHint.classList.add("d-none");
+                    currentFileHint.textContent = "";
+                    await loadAssignments();
+                } finally {
+                    btn.disabled = false;
+                }
             } else if (action === "publish") {
                 await EduCoreApi.apiFetch(`/api/assignments/${id}/publish`, { method: "PATCH" });
                 EduCoreApi.showToast("Assignment published and students notified.", "success");
@@ -359,7 +370,11 @@
                 dueAtInput.value = toLocalInputValue(a.dueAt);
                 fileInput.value = "";
                 if (a.attachmentUrl) {
-                    currentFileHint.innerHTML = `<i class="bi bi-paperclip me-1"></i>Current file: <strong>${EduCoreApi.escapeHtml(a.attachmentFileName || "attachment")}</strong>. Choose a new file only to replace it.`;
+                    currentFileHint.innerHTML = `
+                        <i class="bi bi-paperclip me-1"></i>Current file: <strong>${EduCoreApi.escapeHtml(a.attachmentFileName || "attachment")}</strong>. Choose a new file only to replace it.
+                        <button type="button" class="btn btn-link btn-sm text-danger p-0 ms-2 align-baseline"
+                                data-action="remove-attachment" data-id="${a.id}">Remove file</button>
+                    `;
                     currentFileHint.classList.remove("d-none");
                 } else {
                     currentFileHint.classList.add("d-none");

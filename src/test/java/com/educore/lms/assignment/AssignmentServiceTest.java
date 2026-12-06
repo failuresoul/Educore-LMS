@@ -2,6 +2,7 @@ package com.educore.lms.assignment;
 
 import com.educore.lms.common.exception.BadRequestException;
 import com.educore.lms.common.exception.ForbiddenOperationException;
+import com.educore.lms.common.exception.ResourceNotFoundException;
 import com.educore.lms.course.Course;
 import com.educore.lms.course.CourseRepository;
 import com.educore.lms.enrollment.Enrollment;
@@ -282,6 +283,49 @@ class AssignmentServiceTest {
 
         assertThat(response.attachmentFileName()).isEqualTo("lab_sheet.pdf");
         assertThat(response.attachmentUrl()).isEqualTo("/api/assignments/80/attachment");
+    }
+
+    @Test
+    void deleteAttachment_byOwnerTeacher_deletesFromStorageAndClearsFields() {
+        Assignment assignment = assignmentWithAttachment(true);
+        when(assignmentRepository.findById(80L)).thenReturn(Optional.of(assignment));
+        when(userRepository.findByEmail(ownerTeacher.getEmail())).thenReturn(Optional.of(ownerTeacher));
+
+        assignmentService.deleteAttachment(80L, ownerTeacher.getEmail());
+
+        verify(storageService).delete("assignments/course-10/uuid_brief.pdf");
+        assertThat(assignment.getStorageKey()).isNull();
+        assertThat(assignment.getAttachmentFileName()).isNull();
+        assertThat(assignment.getAttachmentContentType()).isNull();
+        verify(assignmentRepository).save(assignment);
+    }
+
+    @Test
+    void deleteAttachment_byOtherTeacher_throwsForbiddenOperationException() {
+        Assignment assignment = assignmentWithAttachment(true);
+        when(assignmentRepository.findById(80L)).thenReturn(Optional.of(assignment));
+        when(userRepository.findByEmail(otherTeacher.getEmail())).thenReturn(Optional.of(otherTeacher));
+
+        assertThatThrownBy(() -> assignmentService.deleteAttachment(80L, otherTeacher.getEmail()))
+                .isInstanceOf(ForbiddenOperationException.class);
+    }
+
+    @Test
+    void deleteAttachment_noAttachment_throwsResourceNotFoundException() {
+        Assignment assignment = Assignment.builder()
+                .title("No File")
+                .course(course)
+                .dueAt(Instant.now().plus(3, ChronoUnit.DAYS))
+                .maxMarks(20.0)
+                .published(true)
+                .build();
+        assignment.setId(81L);
+
+        when(assignmentRepository.findById(81L)).thenReturn(Optional.of(assignment));
+        when(userRepository.findByEmail(ownerTeacher.getEmail())).thenReturn(Optional.of(ownerTeacher));
+
+        assertThatThrownBy(() -> assignmentService.deleteAttachment(81L, ownerTeacher.getEmail()))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     private Assignment assignmentWithAttachment(boolean published) {

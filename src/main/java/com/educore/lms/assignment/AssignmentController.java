@@ -129,6 +129,16 @@ public class AssignmentController {
         return ResponseEntity.noContent().build();
     }
 
+    @DeleteMapping("/assignments/{id:[0-9]+}/attachment")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    public ResponseEntity<Void> deleteAttachment(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        assignmentService.deleteAttachment(id, authentication.getName());
+        return ResponseEntity.noContent().build();
+    }
+
     @PatchMapping("/assignments/{id:[0-9]+}/publish")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     public ResponseEntity<AssignmentResponse> publish(
