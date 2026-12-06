@@ -43,6 +43,26 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
             """)
     List<Notice> findActiveByCourseId(@Param("courseId") Long courseId, @Param("now") Instant now);
 
+    @Query("""
+            SELECT n FROM Notice n
+            WHERE n.expiresAt IS NOT NULL
+              AND n.expiresAt <= :now
+            ORDER BY n.publishedAt DESC
+            """)
+    List<Notice> findAllExpiredNotices(@Param("now") Instant now);
+
+    @Query("""
+            SELECT n FROM Notice n
+            WHERE n.course.id IN :courseIds
+              AND n.expiresAt IS NOT NULL
+              AND n.expiresAt <= :now
+            ORDER BY n.publishedAt DESC
+            """)
+    List<Notice> findExpiredByCourseIds(
+            @Param("courseIds") Collection<Long> courseIds,
+            @Param("now") Instant now
+    );
+
     List<Notice> findByCourseId(Long courseId);
 
     List<Notice> findByAuthorId(Long authorId);

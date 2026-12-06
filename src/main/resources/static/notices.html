@@ -74,6 +74,21 @@
         </div>
     </div>
 
+    <ul class="nav nav-tabs mb-3 d-none" id="noticeTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="activeNoticesTab" type="button" role="tab"
+                    data-tab="active" aria-selected="true">
+                Active
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="archivedNoticesTab" type="button" role="tab"
+                    data-tab="archived" aria-selected="false">
+                <i class="bi bi-archive me-1"></i>Archived
+            </button>
+        </li>
+    </ul>
+
     <div id="noticeList" class="vstack gap-3">
         <span class="visually-hidden" role="status">Loading notices...</span>
         <div class="panel-card p-4" aria-hidden="true"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line w-75 mb-0"></div></div>

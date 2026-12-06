@@ -34,6 +34,9 @@ public class NoticeService {
             .comparing(Notice::isPinned).reversed()
             .thenComparing(Notice::getPublishedAt, Comparator.nullsLast(Comparator.reverseOrder()));
 
+    private static final Comparator<Notice> NEWEST_FIRST_COMPARATOR = Comparator
+            .comparing(Notice::getPublishedAt, Comparator.nullsLast(Comparator.reverseOrder()));
+
     private final NoticeRepository noticeRepository;
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
@@ -61,6 +64,33 @@ public class NoticeService {
         return notices.stream()
                 .filter(notice -> isNotExpired(notice, now))
                 .sorted(NOTICE_ORDER_COMPARATOR)
+                .map(noticeMapper::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<NoticeResponse> getArchivedNotices(String currentUserEmail) {
+        User user = findUserByEmail(currentUserEmail);
+        Instant now = Instant.now();
+
+        List<Notice> notices;
+        if (isAdmin(user)) {
+            notices = noticeRepository.findAllExpiredNotices(now);
+        } else if (hasRole(user, RoleName.TEACHER)) {
+            Set<Long> ownedCourseIds = new HashSet<>();
+            courseRepository.findByTeacherIdOrderByCreatedAtDesc(user.getId())
+                    .forEach(course -> ownedCourseIds.add(course.getId()));
+            if (ownedCourseIds.isEmpty()) {
+                return List.of();
+            }
+            notices = noticeRepository.findExpiredByCourseIds(ownedCourseIds, now);
+        } else {
+            throw new ForbiddenOperationException("Only teachers and administrators can view archived notices");
+        }
+
+        return notices.stream()
+                .filter(notice -> isExpired(notice, now))
+                .sorted(NEWEST_FIRST_COMPARATOR)
                 .map(noticeMapper::toResponse)
                 .toList();
     }
@@ -204,6 +234,10 @@ public class NoticeService {
 
     private boolean isNotExpired(Notice notice, Instant now) {
         return notice.getExpiresAt() == null || notice.getExpiresAt().isAfter(now);
+    }
+
+    private boolean isExpired(Notice notice, Instant now) {
+        return notice.getExpiresAt() != null && !notice.getExpiresAt().isAfter(now);
     }
 
     private void validateRequest(NoticeRequest request) {
