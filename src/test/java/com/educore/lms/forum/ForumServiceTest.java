@@ -3,6 +3,8 @@ package com.educore.lms.forum;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -20,6 +22,7 @@ import com.educore.lms.user.RoleName;
 import com.educore.lms.user.User;
 import com.educore.lms.user.UserRepository;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +30,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 @ExtendWith(MockitoExtension.class)
 class ForumServiceTest {
@@ -167,6 +175,51 @@ class ForumServiceTest {
 
         verify(postRepository).delete(reply);
         assertThat(thread.getPosts()).doesNotContain(reply);
+    }
+
+    @Test
+    void getCourseThreads_withSearchAndUnresolved_queriesEscapedLowerCasePatternSortedByActivity() {
+        when(courseRepository.findById(100L)).thenReturn(Optional.of(course));
+        when(userRepository.findByEmail("ada@educore.edu")).thenReturn(Optional.of(teacher));
+        PageRequest expectedPage = PageRequest.of(1, 5, Sort.by(Sort.Direction.DESC, "lastActivityAt"));
+        when(threadRepository.searchByCourse(100L, true, "%dead!_lock 100!%%", expectedPage))
+                .thenReturn(new PageImpl<>(List.of(thread), expectedPage, 6));
+
+        Page<ThreadSummaryResponse> result = forumService.getCourseThreads(
+                100L, true, "  Dead_Lock 100%  ", PageRequest.of(1, 5), "ada@educore.edu");
+
+        assertThat(result.getContent()).extracting(ThreadSummaryResponse::title)
+                .containsExactly("Deadlock vs starvation?");
+        assertThat(result.getTotalElements()).isEqualTo(6);
+        verify(threadRepository, never()).findByCourseIdAndResolvedFalse(any(), any());
+        verify(threadRepository, never()).findByCourseId(any(Long.class), any(Pageable.class));
+    }
+
+    @Test
+    void getCourseThreads_blankSearch_usesUnresolvedFilterOnly() {
+        when(courseRepository.findById(100L)).thenReturn(Optional.of(course));
+        when(userRepository.findByEmail("ada@educore.edu")).thenReturn(Optional.of(teacher));
+        when(threadRepository.findByCourseIdAndResolvedFalse(eq(100L), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(thread)));
+
+        Page<ThreadSummaryResponse> result = forumService.getCourseThreads(
+                100L, true, "   ", PageRequest.of(0, 20), "ada@educore.edu");
+
+        assertThat(result.getContent()).hasSize(1);
+        verify(threadRepository, never()).searchByCourse(any(), anyBoolean(), any(), any());
+    }
+
+    @Test
+    void getCourseThreads_searchLongerThanLimit_throwsBadRequest() {
+        when(courseRepository.findById(100L)).thenReturn(Optional.of(course));
+        when(userRepository.findByEmail("ada@educore.edu")).thenReturn(Optional.of(teacher));
+        String tooLong = "x".repeat(ForumService.MAX_SEARCH_LENGTH + 1);
+
+        assertThatThrownBy(() -> forumService.getCourseThreads(
+                100L, false, tooLong, PageRequest.of(0, 20), "ada@educore.edu"))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(threadRepository);
     }
 
     private ForumPost post(Long id, User author, String body) {
