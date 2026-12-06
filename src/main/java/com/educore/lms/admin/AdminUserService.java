@@ -25,6 +25,7 @@ public class AdminUserService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
+    private final UserContentCleaner userContentCleaner;
 
     @Transactional(readOnly = true)
     public Page<UserResponse> listUsers(RoleName role, String search, Pageable pageable) {
@@ -101,7 +102,7 @@ public class AdminUserService {
         if (isSelf(user, actingAdminEmail)) {
             throw new BadRequestException("An administrator cannot delete their own account");
         }
-        userRepository.delete(user);
+        userContentCleaner.deleteUser(user);
     }
 
     private boolean isSelf(User user, String actingAdminEmail) {

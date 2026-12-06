@@ -37,6 +37,9 @@ class AdminUserServiceTest {
 
     private PasswordEncoder passwordEncoder;
     private UserMapper userMapper;
+
+    @Mock
+    private UserContentCleaner userContentCleaner;
     private AdminUserService adminUserService;
 
     @BeforeEach
@@ -47,7 +50,8 @@ class AdminUserServiceTest {
                 userRepository,
                 roleRepository,
                 passwordEncoder,
-                userMapper
+                userMapper,
+                userContentCleaner
         );
     }
 

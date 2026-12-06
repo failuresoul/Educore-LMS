@@ -24,4 +24,6 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     List<Enrollment> findByCourseIdWithStudent(@Param("courseId") Long courseId);
 
     List<Enrollment> findByStudentIdAndStatus(Long studentId, EnrollmentStatus status);
+
+    List<Enrollment> findByStudentId(Long studentId);
 }
